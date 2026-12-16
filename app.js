@@ -474,7 +474,7 @@ function abrirHojaCancion(cancion) {
       hacer: () => alternarFavorito(cancion.id),
     },
     {
-      texto: "Buscar carátula (iTunes / YouTube)",
+      texto: "Buscar carátula en YouTube",
       hacer: () => abrirHojaCaratula(cancion),
     },
     {
@@ -923,11 +923,10 @@ if ("mediaSession" in navigator) {
   }
 }
 
-// ─── Carátulas: iTunes primero, YouTube de respaldo ───
-// iTunes es su catálogo público: sin cuenta, sin clave y sin cuota.
-// YouTube solo entra si iTunes no encuentra la canción (remixes,
-// directos, temas sin lanzamiento oficial) y usa una clave que Gothan
-// guarda en su teléfono; nunca viaja en el código ni en el repo.
+// ─── Carátulas: solo YouTube ───
+// La miniatura del vídeo que coincide, recortada a cuadrado y guardada
+// en el teléfono. Usa una clave que Gothan guarda en su teléfono;
+// nunca viaja en el código ni en el repo.
 function normalizar(texto) {
   return (texto || "")
     .toLowerCase()
@@ -962,37 +961,6 @@ function puntosCoincidencia(cancion, titulo, artista, duracion) {
     else if (dif > 25) puntos -= 20;
   }
   return puntos;
-}
-async function buscarITunes(cancion) {
-  const tituloLimpio = cancion.titulo
-    .replace(/\((official|audio|video|lyrics?|remaster(ed)?|hd|4k)[^)]*\)/gi, " ")
-    .replace(/\[[^\]]*\]/g, " ")
-    .replace(/\s+/g, " ").trim();
-  const termino = encodeURIComponent(
-    ((cancion.artista !== "Artista desconocido" ? cancion.artista + " " : "") + tituloLimpio).trim()
-  );
-  const respuesta = await fetch(
-    "https://itunes.apple.com/search?term=" + termino +
-    "&media=music&entity=song&limit=10&country=US"
-  );
-  if (!respuesta.ok) throw new Error("iTunes no respondió");
-  const datos = await respuesta.json();
-  return (datos.results || [])
-    .filter((r) => r.artworkUrl100)
-    .map((r) => ({
-      fuente: "iTunes",
-      titulo: r.trackName,
-      artista: r.artistName,
-      album: r.collectionName || "",
-      mini: r.artworkUrl100,
-      imagen: r.artworkUrl100.replace("100x100bb", "600x600bb"),
-      duracion: r.trackTimeMillis ? r.trackTimeMillis / 1000 : 0,
-      puntos: puntosCoincidencia(
-        cancion, r.trackName, r.artistName,
-        r.trackTimeMillis ? r.trackTimeMillis / 1000 : 0
-      ),
-    }))
-    .sort((x, y) => y.puntos - x.puntos);
 }
 function duracionISO8601(texto) {
   const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(texto || "");
@@ -1089,119 +1057,75 @@ async function abrirHojaCaratula(cancion) {
   caja.innerHTML = "";
   const estadoTexto = document.createElement("p");
   estadoTexto.className = "nota";
-  estadoTexto.textContent = "Buscando carátulas…";
+  estadoTexto.textContent = "Buscando en YouTube…";
   caja.appendChild(estadoTexto);
   $("velo").hidden = false;
   $("hoja").hidden = false;
-  const hayClaveYT = Boolean(localStorage.getItem("herencia-youtube-key"));
-  let encontradas = 0;
-  if (hayClaveYT) {
-    try {
-      const deYT = (await buscarYouTube(cancion) || []).slice(0, 5);
-      for (const c of deYT) { caja.appendChild(filaCandidata(cancion, c)); encontradas++; }
-    } catch (error) { toast(error.message); }
-  }
+  let deYT = null;
   try {
-    const deITunes = (await buscarITunes(cancion)).slice(0, 5);
-    for (const c of deITunes) { caja.appendChild(filaCandidata(cancion, c)); encontradas++; }
-  } catch { /* iTunes puede no responder desde su red; YouTube ya cubrió */ }
+    deYT = await buscarYouTube(cancion);
+  } catch (error) {
+    estadoTexto.textContent = error.message;
+    return;
+  }
+  if (deYT === null) {
+    // Primera vez: pedir la clave y guardarla solo en el teléfono.
+    estadoTexto.textContent = "YouTube pide una clave gratuita de Google Cloud " +
+      "(YouTube Data API v3), restringida a gothan15.github.io/*. " +
+      "Pégala aquí: queda guardada solo en tu teléfono.";
+    const entrada = document.createElement("input");
+    entrada.type = "password";
+    entrada.placeholder = "Clave de YouTube";
+    entrada.className = "entrada-clave";
+    const guardar = document.createElement("button");
+    guardar.className = "hoja-accion";
+    guardar.textContent = "Guardar clave y buscar";
+    guardar.onclick = async () => {
+      if (!entrada.value.trim()) return;
+      localStorage.setItem("herencia-youtube-key", entrada.value.trim());
+      abrirHojaCaratula(cancion);
+    };
+    caja.append(entrada, guardar);
+    return;
+  }
   estadoTexto.remove();
-  if (!encontradas) {
+  if (!deYT.length) {
     const nota = document.createElement("p");
     nota.className = "nota";
-    nota.textContent = hayClaveYT
-      ? "Ni YouTube ni iTunes encontraron esta canción con ese nombre."
-      : "iTunes no encontró esta canción. Prueba con YouTube:";
+    nota.textContent = "YouTube no encontró esta canción con ese nombre.";
     caja.appendChild(nota);
+    return;
   }
-  if (hayClaveYT) return;
-  const botonYT = document.createElement("button");
-  botonYT.className = "hoja-accion";
-  botonYT.textContent = "Buscar en YouTube";
-  botonYT.onclick = async () => {
-    botonYT.disabled = true;
-    botonYT.textContent = "Buscando en YouTube…";
-    try {
-      const deYT = await buscarYouTube(cancion);
-      if (deYT === null) {
-        // Primera vez: pedir la clave y guardarla solo en el teléfono.
-        botonYT.remove();
-        const nota = document.createElement("p");
-        nota.className = "nota";
-        nota.textContent = "YouTube pide una clave gratuita de Google Cloud " +
-          "(YouTube Data API v3), restringida a gothan15.github.io/*. " +
-          "Pégala aquí: queda guardada solo en tu teléfono.";
-        const entrada = document.createElement("input");
-        entrada.type = "password";
-        entrada.placeholder = "Clave de YouTube";
-        entrada.className = "entrada-clave";
-        const guardar = document.createElement("button");
-        guardar.className = "hoja-accion";
-        guardar.textContent = "Guardar clave y buscar";
-        guardar.onclick = async () => {
-          if (!entrada.value.trim()) return;
-          localStorage.setItem("herencia-youtube-key", entrada.value.trim());
-          nota.remove(); entrada.remove(); guardar.remove();
-          abrirHojaCaratula(cancion);
-        };
-        caja.append(nota, entrada, guardar);
-        return;
-      }
-      botonYT.remove();
-      if (!deYT.length) {
-        const nota = document.createElement("p");
-        nota.className = "nota";
-        nota.textContent = "YouTube tampoco encontró nada con ese nombre.";
-        caja.appendChild(nota);
-        return;
-      }
-      for (const c of deYT.slice(0, 5)) caja.appendChild(filaCandidata(cancion, c));
-    } catch (error) {
-      botonYT.disabled = false;
-      botonYT.textContent = "Buscar en YouTube";
-      toast(error.message);
-    }
-  };
-  caja.appendChild(botonYT);
+  for (const c of deYT.slice(0, 6)) caja.appendChild(filaCandidata(cancion, c));
 }
-// Botón «Carátulas»: rellena en lote solo coincidencias seguras,
-// YouTube primero si hay clave guardada e iTunes de respaldo; las
-// dudosas quedan para elegir a mano desde cada canción.
+// Botón «Carátulas»: rellena en lote desde YouTube solo coincidencias
+// seguras; las dudosas quedan para elegir a mano desde cada canción.
 async function buscarCaratulasFaltantes() {
   const sinCaratula = estado.canciones.filter((c) => !c.caratula);
   if (!sinCaratula.length) {
     toast("Todas tus canciones ya tienen carátula.");
     return;
   }
+  if (!localStorage.getItem("herencia-youtube-key")) {
+    toast("Falta tu clave de YouTube: menú de una canción → Buscar carátula en YouTube.");
+    return;
+  }
   toast("Buscando carátulas para " + sinCaratula.length + " canciones…");
   let puestas = 0, dudosas = 0;
-  const hayClaveYT = Boolean(localStorage.getItem("herencia-youtube-key"));
   for (const cancion of sinCaratula) {
     let puesta = false;
-    if (hayClaveYT) {
-      try {
-        const deYT = await buscarYouTube(cancion) || [];
-        if (deYT.length && deYT[0].puntos >= 55) {
-          await aplicarCaratula(cancion, deYT[0]);
-          puesta = true;
-        }
-      } catch { /* se prueba iTunes */ }
-    }
-    if (!puesta) {
-      try {
-        const candidatas = await buscarITunes(cancion);
-        if (candidatas.length && candidatas[0].puntos >= 75) {
-          await aplicarCaratula(cancion, candidatas[0]);
-          puesta = true;
-        }
-      } catch { /* sin red o sin coincidencia */ }
-    }
+    try {
+      const deYT = await buscarYouTube(cancion) || [];
+      if (deYT.length && deYT[0].puntos >= 55) {
+        await aplicarCaratula(cancion, deYT[0]);
+        puesta = true;
+      }
+    } catch { /* sin red, clave o cuota: queda para elegir a mano */ }
     if (puesta) puestas++; else dudosas++;
   }
   toast(puestas + " carátulas puestas" +
-    (dudosas ? "; " + dudosas + " sin coincidencia segura (menú de cada canción → Buscar carátula)." : "."));
+    (dudosas ? "; " + dudosas + " sin coincidencia segura (menú de cada canción → Buscar carátula en YouTube)." : "."));
 }
-
 
 // ─── Letra sincronizada: LRCLIB, guardada en el teléfono ───
 // LRCLIB es una base de letras abierta: sin cuenta, sin clave y con
