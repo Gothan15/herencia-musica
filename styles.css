@@ -92,7 +92,6 @@ h1, h2, h3 { font-weight: 900; letter-spacing: -0.02em; margin: 0; }
 .marca-derecha { display: grid; justify-items: end; gap: 8px; }
 .marca-icono {
   width: 64px; height: 64px; border-radius: 14px; object-fit: cover; flex: none;
-  border: 2px solid var(--texto); box-shadow: 3px 3px 0 var(--texto);
 }
 
 /* ─── Pills ─── */
@@ -126,21 +125,25 @@ input[type="search"]:focus, select:focus { border-color: var(--dorado-texto); }
 
 /* ─── Filas de canciones: tarjetas con borde duro ─── */
 .fila {
-  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
-  padding: 10px; margin-top: 10px;
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+  padding: 12px; margin-top: 10px;
   background: var(--tarjeta); border: 2px solid var(--texto);
   border-radius: var(--radio); box-shadow: var(--sombra-dura);
 }
 .fila:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--texto); }
+.fila-principal {
+  display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0;
+  text-align: left; padding: 0; background: none; border: 0; box-shadow: none;
+}
 .fila.sonando { border-left: 8px solid var(--dorado); }
 .fila.sonando .fila-titulo { color: var(--dorado-texto); }
 .caratula { object-fit: cover; background: var(--superficie-2); border: 2px solid var(--texto); }
-.caratula.mini { width: 52px; height: 52px; border-radius: var(--radio); flex: none; }
+.caratula.mini { width: 56px; height: 56px; border-radius: var(--radio); flex: none; }
 .fila-textos { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.fila-titulo { font-weight: 800; font-size: 0.98rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fila-titulo { font-weight: 800; font-size: 1.02rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fila-artista { color: var(--texto-suave); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fila-duracion { font-family: "Space Mono", monospace; font-size: 0.78rem; color: var(--texto-suave); }
-.icono-btn { padding: 9px; color: var(--texto-suave); display: grid; place-items: center; }
+.icono-btn { padding: 7px; color: var(--texto-suave); display: grid; place-items: center; }
 .icono-btn.favorito { color: var(--peligro); }
 .icono-btn svg, .boton-icono svg, .boton-redondo svg { width: 22px; height: 22px; fill: currentColor; display: block; }
 
