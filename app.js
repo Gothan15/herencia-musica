@@ -279,14 +279,14 @@ function limpiarTitulo(titulo) {
   let t = String(titulo || "").replace(/_+/g, " ");
   // Segmentos entre paréntesis/corchetes que son coletilla, no parte del tema:
   // (Official Music Video), (128kbit_AAC), [HD], (Lyrics), (Remastered 2011)…
-  t = t.replace(/[([][^)\]]*(official|oficial|music\s*video|lyric|audio|video|visualizer|remaster|kbit|kbps|aac|mp3|flac|hd|4k|8k)[^)\]]*[)\]]/gi, " ");
+  t = t.replace(/[([][^)\]]*(official|oficial|music\s*video|lyric|audio|video|visualizer|remaster|kbit|kbps|aac|mp3|flac|opus|ogg|m4a|wav|hd|4k|8k)[^)\]]*[)\]]/gi, " ");
   // Coletillas sueltas encadenadas al final: «OFFICIAL VIDEO 128kbit 2»,
   // «(128kbit_AAC) (2)», «Official Audio 320kbps»… se quitan en bucle.
   let antes;
   do {
     antes = t;
     t = t.replace(/\s*[-|]?\s*(official\s+)?(lyric\s+video|music\s+video|video\s+oficial|audio\s+oficial|official\s+audio|official\s+video|lyrics?|audio|video|visualizer|hd|4k|8k)\s*$/i, "");
-    t = t.replace(/[\s_-]*\d+\s*(kbit|kbps)(\s*(aac|mp3|flac))?\s*$/i, "");
+    t = t.replace(/[\s_-]*\d+\s*(kbit|kbps)(\s*(aac|mp3|flac|opus|ogg|m4a|wav))?\s*$/i, "");
     t = t.replace(/\s*\(\d+\)\s*$/, "");
     t = t.replace(/\s+\d+\s*$/, (m) => (/kbit|kbps|video|audio/i.test(antes) ? "" : m));
   } while (t !== antes);
