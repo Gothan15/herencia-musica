@@ -366,7 +366,7 @@ function pintar() {
   contenido.innerHTML = "";
 
   if (estado.vista === "listas" && !estado.listaAbierta) {
-    $("resumen").textContent = "03 · Listas — " + (estado.listas.length
+    ($("resumen") || {}).textContent = "03 · Listas — " + (estado.listas.length
       ? estado.listas.length + (estado.listas.length === 1 ? " lista" : " listas")
       : "aún no hay listas");
     const botonNueva = document.createElement("button");
@@ -418,7 +418,7 @@ function pintar() {
   }
   const seccion = estado.vista === "favoritos" ? "02 · Favoritos — "
     : estado.vista === "listas" ? "03 · " : "01 · Biblioteca — ";
-  $("resumen").textContent = hayCanciones ? seccion + resumen : "";
+  ($("resumen") || {}).textContent = hayCanciones ? seccion + resumen : "";
 
   if (hayCanciones && !visibles.length) {
     const p = document.createElement("p");
@@ -855,7 +855,7 @@ async function cargar() {
   pintarAlmacenamiento();
 }
 async function pintarAlmacenamiento() {
-  const el = $("almacenamiento");
+  const el = $("almacenamiento"); if (!el) return;
   const totalMB = estado.canciones.reduce((suma, c) => suma + (c.tamano || 0), 0) / 1048576;
   let texto = estado.canciones.length + " canciones · " + totalMB.toFixed(1) + " MB en el teléfono";
   if (navigator.storage && navigator.storage.estimate) {
