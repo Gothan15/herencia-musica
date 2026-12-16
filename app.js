@@ -561,7 +561,9 @@ function abrirHojaCancion(cancion) {
         cancion.titulo = titulo.trim() || cancion.titulo;
         cancion.artista = artista.trim() || "Artista desconocido";
         cancion.editado = true;
-        await bdGuardar("canciones", cancion);
+        // Solo metadatos: la carátula vive en su almacén, no se re-guarda.
+        const { caratula, archivo, ...metadatos } = cancion;
+        await bdGuardar("canciones", metadatos);
         estado.urlsCaratulas.delete(cancion.id);
         pintar();
         if (estado.actualId === cancion.id) pintarReproductor(cancion);
@@ -1154,30 +1156,53 @@ function metadatosDeVideo(candidata) {
   }
   return { titulo: tituloVideo, artista: canal.replace(/vevo$/i, "").trim() };
 }
+// Nombre que saldría del vídeo, o null si no toca tomarlo: nunca sobre
+// un nombre editado a mano, y en automático solo si el tiempo coincide
+// (5 s o menos). A mano se toma siempre, como pidió Gothan.
+function nombreDesdeVideo(cancion, candidata, manual) {
+  if (cancion.editado) return null;
+  const difTiempo = cancion.duracion && candidata.duracion
+    ? Math.abs(cancion.duracion - candidata.duracion) : 999;
+  if (!manual && difTiempo > 5) return null;
+  const meta = metadatosDeVideo(candidata);
+  if (!meta.titulo) return null;
+  if (!manual && (!meta.artista || meta.artista === "Artista desconocido")) return null;
+  const titulo = meta.titulo;
+  const artista = meta.artista || cancion.artista;
+  if (titulo === cancion.titulo && artista === cancion.artista) return null;
+  return { titulo, artista };
+}
+// Pone título y artista desde el vídeo guardando antes el nombre
+// original, para poder deshacerlo desde el menú de la canción.
+async function aplicarMetadatos(cancion, candidata, manual) {
+  const meta = nombreDesdeVideo(cancion, candidata, manual);
+  if (!meta) return false;
+  if (!cancion.respaldo) {
+    cancion.respaldo = { titulo: cancion.titulo, artista: cancion.artista };
+  }
+  cancion.titulo = meta.titulo;
+  cancion.artista = meta.artista;
+  const { caratula, archivo, ...metadatos } = cancion;
+  await bdGuardar("canciones", metadatos);
+  const enMemoria = estado.canciones.find((c) => c.id === cancion.id);
+  if (enMemoria && enMemoria !== cancion) {
+    enMemoria.titulo = cancion.titulo;
+    enMemoria.artista = cancion.artista;
+    enMemoria.respaldo = cancion.respaldo;
+  }
+  caratulasGeneradas.delete(cancion.id);
+  return true;
+}
 async function aplicarCaratula(cancion, candidata, manual) {
   const blob = await descargarCaratula(candidata);
   await bdGuardar("caratulas", { id: cancion.id, caratula: blob });
   const enMemoria = estado.canciones.find((c) => c.id === cancion.id);
   if (enMemoria) enMemoria.caratula = blob;
-  // Metadatos del vídeo si el tiempo coincide (o si la eligió a mano),
-  // sin pisar nunca un nombre editado por Gothan.
-  const difTiempo = cancion.duracion && candidata.duracion
-    ? Math.abs(cancion.duracion - candidata.duracion) : 999;
-  if (!cancion.editado && (manual || difTiempo <= 5)) {
-    if (!cancion.respaldo) {
-      cancion.respaldo = { titulo: cancion.titulo, artista: cancion.artista };
-    }
-    const meta = metadatosDeVideo(candidata);
-    if (meta.titulo) cancion.titulo = meta.titulo;
-    if (meta.artista) cancion.artista = meta.artista;
-    const { caratula, ...metadatos } = cancion;
-    await bdGuardar("canciones", metadatos);
-    if (enMemoria) { enMemoria.titulo = cancion.titulo; enMemoria.artista = cancion.artista; }
-    caratulasGeneradas.delete(cancion.id);
-  }
+  const nombrePuesto = await aplicarMetadatos(cancion, candidata, manual);
   estado.urlsCaratulas.delete(cancion.id);
   pintar();
   if (estado.actualId === cancion.id) pintarReproductor(cancionActual());
+  return nombrePuesto;
 }
 function filaCandidata(cancion, candidata) {
   const boton = document.createElement("button");
@@ -1200,8 +1225,10 @@ function filaCandidata(cancion, candidata) {
   boton.onclick = async () => {
     cerrarHoja();
     try {
-      await aplicarCaratula(cancion, candidata, true);
-      toast("Carátula y nombre puestos desde " + candidata.fuente + ".");
+      const nombrePuesto = await aplicarCaratula(cancion, candidata, true);
+      toast(nombrePuesto
+        ? "Carátula y nombre puestos desde " + candidata.fuente + "."
+        : "Carátula puesta desde " + candidata.fuente + ".");
     } catch {
       toast("No se pudo guardar esa carátula.");
     }
@@ -1257,18 +1284,25 @@ async function abrirHojaCaratula(cancion) {
 }
 // Botón «Carátulas»: rellena en lote desde YouTube solo coincidencias
 // seguras; las dudosas quedan para elegir a mano desde cada canción.
+// También recoge el nombre de las que ya tienen carátula pero siguen
+// con artista desconocido (las de antes de que existieran los
+// metadatos de YouTube), sin volver a bajar la imagen.
 async function buscarCaratulasFaltantes() {
   const sinCaratula = estado.canciones.filter((c) => !c.caratula);
-  if (!sinCaratula.length) {
-    toast("Todas tus canciones ya tienen carátula.");
+  const sinNombre = estado.canciones.filter((c) =>
+    c.caratula && !c.editado && !c.respaldo &&
+    (!c.artista || c.artista === "Artista desconocido"));
+  if (!sinCaratula.length && !sinNombre.length) {
+    toast("Todas tus canciones ya tienen carátula y nombre.");
     return;
   }
   if (!localStorage.getItem("herencia-youtube-key")) {
     toast("Falta tu clave de YouTube: menú de una canción → Buscar carátula en YouTube.");
     return;
   }
-  toast("Buscando carátulas para " + sinCaratula.length + " canciones…");
-  let puestas = 0, dudosas = 0;
+  toast("Buscando en YouTube para " +
+    (sinCaratula.length + sinNombre.length) + " canciones…");
+  let puestas = 0, nombres = 0, dudosas = 0;
   for (const cancion of sinCaratula) {
     let puesta = false;
     try {
@@ -1280,7 +1314,23 @@ async function buscarCaratulasFaltantes() {
     } catch { /* sin red, clave o cuota: queda para elegir a mano */ }
     if (puesta) puestas++; else dudosas++;
   }
-  toast(puestas + " carátulas puestas" +
+  for (const cancion of sinNombre) {
+    let puesto = false;
+    try {
+      const deYT = await buscarYouTube(cancion) || [];
+      // En automático el nombre solo se toma si el tiempo coincide;
+      // eso lo exige aplicarMetadatos con manual en falso.
+      if (deYT.length && deYT[0].puntos >= 55) {
+        puesto = await aplicarMetadatos(cancion, deYT[0], false);
+      }
+    } catch { /* sin red, clave o cuota: queda para elegir a mano */ }
+    if (puesto) nombres++; else dudosas++;
+  }
+  if (nombres) pintar();
+  const partes = [];
+  if (puestas) partes.push(puestas + " carátulas puestas");
+  if (nombres) partes.push(nombres + " nombres puestos");
+  toast((partes.length ? partes.join(" y ") : "Nada nuevo") +
     (dudosas ? "; " + dudosas + " sin coincidencia segura (menú de cada canción → Buscar carátula en YouTube)." : "."));
 }
 
