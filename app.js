@@ -53,7 +53,7 @@ const audio = $("audio");
 // ─── IndexedDB: metadatos, archivos y listas por separado ───
 function abrirBD() {
   return new Promise((resolver, rechazar) => {
-    const peticion = indexedDB.open("herencia-musica", 2);
+    const peticion = indexedDB.open("herencia-musica", 3);
     peticion.onupgradeneeded = (evento) => {
       const bd = peticion.result;
       if (evento.oldVersion < 1) {
@@ -61,23 +61,48 @@ function abrirBD() {
         bd.createObjectStore("listas", { keyPath: "id" });
       }
       if (evento.oldVersion < 2) {
-        // Migración v1 -> v2: el archivo y la carátula salen del registro
-        // de la canción a su propio almacén, sin perder la biblioteca.
-        const archivos = bd.createObjectStore("archivos", { keyPath: "id" });
+        bd.createObjectStore("archivos", { keyPath: "id" });
+      }
+      if (evento.oldVersion < 3) {
+        bd.createObjectStore("caratulas", { keyPath: "id" });
+      }
+      if (evento.oldVersion === 1) {
+        // Migración v1: archivo y carátula salen del registro de la
+        // canción a sus almacenes, sin perder la biblioteca.
+        const archivos = peticion.transaction.objectStore("archivos");
+        const caratulas = peticion.transaction.objectStore("caratulas");
         const canciones = peticion.transaction.objectStore("canciones");
         canciones.openCursor().onsuccess = (e) => {
           const cursor = e.target.result;
           if (!cursor) return;
           const cancion = cursor.value;
+          if (cancion.archivo) {
+            archivos.put({ id: cancion.id, archivo: cancion.archivo });
+          }
+          if (cancion.caratula) {
+            caratulas.put({ id: cancion.id, caratula: cancion.caratula });
+          }
           if (cancion.archivo || cancion.caratula) {
-            archivos.put({
-              id: cancion.id,
-              archivo: cancion.archivo || null,
-              caratula: cancion.caratula || null,
-            });
             delete cancion.archivo;
             delete cancion.caratula;
             cursor.update(cancion);
+          }
+          cursor.continue();
+        };
+      }
+      if (evento.oldVersion === 2) {
+        // Migración v2 -> v3: la carátula sale del almacén de archivos
+        // para poder cambiarla sin re-guardar nunca el Blob de audio.
+        const caratulas = peticion.transaction.objectStore("caratulas");
+        const archivos = peticion.transaction.objectStore("archivos");
+        archivos.openCursor().onsuccess = (e) => {
+          const cursor = e.target.result;
+          if (!cursor) return;
+          const registro = cursor.value;
+          if (registro.caratula) {
+            caratulas.put({ id: registro.id, caratula: registro.caratula });
+            delete registro.caratula;
+            cursor.update(registro);
           }
           cursor.continue();
         };
@@ -247,7 +272,8 @@ async function importar(archivos) {
     delete cancion.caratula;
     await bdGuardar("canciones", cancion);
     // El Blob completo va aparte: esto es lo que suena sin conexión.
-    await bdGuardar("archivos", { id: cancion.id, archivo, caratula });
+    await bdGuardar("archivos", { id: cancion.id, archivo });
+    if (caratula) await bdGuardar("caratulas", { id: cancion.id, caratula });
     importadas++;
   }
   await cargar();
@@ -451,6 +477,10 @@ function abrirHojaCancion(cancion) {
       texto: cancion.favorito ? "Quitar de favoritos" : "Añadir a favoritos",
       hacer: () => alternarFavorito(cancion.id),
     },
+    {
+      texto: "Buscar carátula (iTunes / YouTube)",
+      hacer: () => abrirHojaCaratula(cancion),
+    },
   ];
   for (const lista of estado.listas) {
     acciones.push({
@@ -484,6 +514,8 @@ function abrirHojaCancion(cancion) {
       if (!confirm("¿Eliminar «" + cancion.titulo + "» de la biblioteca?")) return;
       await bdBorrar("canciones", cancion.id);
       await bdBorrar("archivos", cancion.id);
+      await bdBorrar("caratulas", cancion.id);
+      estado.urlsCaratulas.delete(cancion.id);
       estado.archivos.delete(cancion.id);
       estado.urlsAudio.delete(cancion.id);
       for (const lista of estado.listas) {
@@ -715,15 +747,15 @@ async function restaurarSesion() {
 
 // ─── Carga inicial ───
 async function cargar() {
-  const [canciones, listas, archivos] = await Promise.all([
-    bdTodas("canciones"), bdTodas("listas"), bdTodas("archivos"),
+  const [canciones, listas, archivos, caratulasBD] = await Promise.all([
+    bdTodas("canciones"), bdTodas("listas"), bdTodas("archivos"), bdTodas("caratulas"),
   ]);
   // Referencias a los Blob en memoria (no cargan el audio entero):
   // permiten que play() ocurra dentro del gesto del toque.
   estado.archivos = new Map(
     archivos.filter((a) => a.archivo).map((a) => [a.id, a.archivo])
   );
-  const caratulas = new Map(archivos.map((a) => [a.id, a.caratula]));
+  const caratulas = new Map(caratulasBD.map((a) => [a.id, a.caratula]));
   estado.canciones = canciones.map((c) => ({
     ...c,
     caratula: caratulas.get(c.id) || c.caratula || null,
@@ -776,6 +808,7 @@ $("orden").addEventListener("change", pintar);
 
 const selector = $("selector-archivos");
 $("btn-importar").onclick = () => selector.click();
+$("btn-caratulas").onclick = buscarCaratulasFaltantes;
 $("btn-importar-vacio").onclick = () => selector.click();
 selector.addEventListener("change", () => {
   importar(selector.files);
@@ -846,6 +879,261 @@ if ("mediaSession" in navigator) {
     try { navigator.mediaSession.setActionHandler(nombre, manejador); }
     catch { /* acción no soportada en este iOS */ }
   }
+}
+
+// ─── Carátulas: iTunes primero, YouTube de respaldo ───
+// iTunes es su catálogo público: sin cuenta, sin clave y sin cuota.
+// YouTube solo entra si iTunes no encuentra la canción (remixes,
+// directos, temas sin lanzamiento oficial) y usa una clave que Gothan
+// guarda en su teléfono; nunca viaja en el código ni en el repo.
+function normalizar(texto) {
+  return (texto || "")
+    .toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\((official|audio|video|lyrics?|remaster(ed)?|hd|4k)[^)]*\)/g, " ")
+    .replace(/\[[^\]]*\]/g, " ")
+    .replace(/[^a-z0-9ñ ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+function puntosCoincidencia(cancion, titulo, artista, duracion) {
+  const t = normalizar(cancion.titulo), tc = normalizar(titulo);
+  const a = normalizar(cancion.artista), ac = normalizar(artista);
+  let puntos = 0;
+  if (t && tc === t) puntos += 50;
+  else if (t && (tc.includes(t) || t.includes(tc))) puntos += 35;
+  else {
+    const palabras = new Set(t.split(" "));
+    const comunes = tc.split(" ").filter((p) => palabras.has(p)).length;
+    puntos += palabras.size ? Math.round(30 * comunes / palabras.size) : 0;
+  }
+  if (a && ac && (ac.includes(a) || a.includes(ac))) puntos += 30;
+  else if (a && ac) {
+    const palabras = new Set(a.split(" "));
+    if (ac.split(" ").some((p) => palabras.has(p))) puntos += 15;
+  }
+  if (cancion.duracion && duracion) {
+    const dif = Math.abs(cancion.duracion - duracion);
+    if (dif <= 2) puntos += 20;
+    else if (dif <= 5) puntos += 12;
+    else if (dif <= 10) puntos += 5;
+    else if (dif > 25) puntos -= 20;
+  }
+  return puntos;
+}
+async function buscarITunes(cancion) {
+  const termino = encodeURIComponent(
+    ((cancion.artista !== "Artista desconocido" ? cancion.artista + " " : "") + cancion.titulo).trim()
+  );
+  const respuesta = await fetch(
+    "https://itunes.apple.com/search?term=" + termino +
+    "&media=music&entity=song&limit=10"
+  );
+  if (!respuesta.ok) throw new Error("iTunes no respondió");
+  const datos = await respuesta.json();
+  return (datos.results || [])
+    .filter((r) => r.artworkUrl100)
+    .map((r) => ({
+      fuente: "iTunes",
+      titulo: r.trackName,
+      artista: r.artistName,
+      album: r.collectionName || "",
+      mini: r.artworkUrl100,
+      imagen: r.artworkUrl100.replace("100x100bb", "600x600bb"),
+      duracion: r.trackTimeMillis ? r.trackTimeMillis / 1000 : 0,
+      puntos: puntosCoincidencia(
+        cancion, r.trackName, r.artistName,
+        r.trackTimeMillis ? r.trackTimeMillis / 1000 : 0
+      ),
+    }))
+    .sort((x, y) => y.puntos - x.puntos);
+}
+function duracionISO8601(texto) {
+  const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(texto || "");
+  if (!m) return 0;
+  return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+}
+async function buscarYouTube(cancion) {
+  const clave = localStorage.getItem("herencia-youtube-key");
+  if (!clave) return null; // sin clave guardada todavía
+  const q = encodeURIComponent(
+    ((cancion.artista !== "Artista desconocido" ? cancion.artista + " " : "") + cancion.titulo).trim()
+  );
+  const base = "https://www.googleapis.com/youtube/v3/";
+  const r1 = await fetch(base + "search?part=snippet&type=video&maxResults=8&q=" + q + "&key=" + clave);
+  if (!r1.ok) throw new Error("YouTube rechazó la búsqueda (clave o cuota)");
+  const ids = ((await r1.json()).items || []).map((i) => i.id.videoId).filter(Boolean);
+  if (!ids.length) return [];
+  const r2 = await fetch(base + "videos?part=snippet,contentDetails&id=" + ids.join(",") + "&key=" + clave);
+  if (!r2.ok) throw new Error("YouTube no dio los detalles");
+  return ((await r2.json()).items || [])
+    .map((v) => {
+      const duracion = duracionISO8601(v.contentDetails.duration);
+      return {
+        fuente: "YouTube",
+        titulo: v.snippet.title,
+        artista: v.snippet.channelTitle,
+        album: "",
+        mini: "https://i.ytimg.com/vi/" + v.id + "/mqdefault.jpg",
+        imagen: "https://i.ytimg.com/vi/" + v.id + "/hqdefault.jpg",
+        duracion,
+        recortar: true, // la miniatura es 16:9 y la carátula, cuadrada
+        puntos: puntosCoincidencia(cancion, v.snippet.title, v.snippet.channelTitle, duracion),
+      };
+    })
+    .sort((x, y) => y.puntos - x.puntos);
+}
+async function descargarCaratula(candidata) {
+  const respuesta = await fetch(candidata.imagen);
+  if (!respuesta.ok) throw new Error("No se pudo bajar la imagen");
+  const blob = await respuesta.blob();
+  if (!candidata.recortar) return blob;
+  // Recorte central cuadrado de la miniatura de YouTube.
+  const bitmap = await createImageBitmap(blob);
+  const lado = Math.min(bitmap.width, bitmap.height);
+  const lienzo = document.createElement("canvas");
+  lienzo.width = lienzo.height = Math.min(lado, 720);
+  lienzo.getContext("2d").drawImage(
+    bitmap, (bitmap.width - lado) / 2, (bitmap.height - lado) / 2,
+    lado, lado, 0, 0, lienzo.width, lienzo.height
+  );
+  return new Promise((resolver) => lienzo.toBlob(resolver, "image/jpeg", 0.9));
+}
+async function aplicarCaratula(cancion, candidata) {
+  const blob = await descargarCaratula(candidata);
+  await bdGuardar("caratulas", { id: cancion.id, caratula: blob });
+  const enMemoria = estado.canciones.find((c) => c.id === cancion.id);
+  if (enMemoria) enMemoria.caratula = blob;
+  estado.urlsCaratulas.delete(cancion.id);
+  pintar();
+  if (estado.actualId === cancion.id) pintarReproductor(cancionActual());
+}
+function filaCandidata(cancion, candidata) {
+  const boton = document.createElement("button");
+  boton.className = "candidata";
+  const img = document.createElement("img");
+  img.src = candidata.mini;
+  img.alt = "";
+  const textos = document.createElement("span");
+  const titulo = document.createElement("strong");
+  titulo.textContent = candidata.titulo;
+  const detalle = document.createElement("small");
+  detalle.textContent = candidata.artista +
+    (candidata.album ? " · " + candidata.album : "") +
+    (candidata.duracion ? " · " + formatearTiempo(candidata.duracion) : "");
+  const fuente = document.createElement("span");
+  fuente.className = "versalitas dorado";
+  fuente.textContent = candidata.fuente;
+  textos.append(titulo, detalle);
+  boton.append(img, textos, fuente);
+  boton.onclick = async () => {
+    cerrarHoja();
+    try {
+      await aplicarCaratula(cancion, candidata);
+      toast("Carátula puesta desde " + candidata.fuente + ".");
+    } catch {
+      toast("No se pudo guardar esa carátula.");
+    }
+  };
+  return boton;
+}
+async function abrirHojaCaratula(cancion) {
+  $("hoja-titulo").textContent = "Carátula de «" + cancion.titulo + "»";
+  const caja = $("hoja-acciones");
+  caja.innerHTML = "";
+  const estadoTexto = document.createElement("p");
+  estadoTexto.className = "nota";
+  estadoTexto.textContent = "Buscando en iTunes…";
+  caja.appendChild(estadoTexto);
+  $("velo").hidden = false;
+  $("hoja").hidden = false;
+  let candidatas = [];
+  try {
+    candidatas = (await buscarITunes(cancion)).slice(0, 5);
+  } catch { /* se sigue con YouTube */ }
+  estadoTexto.remove();
+  if (candidatas.length) {
+    for (const c of candidatas) caja.appendChild(filaCandidata(cancion, c));
+  } else {
+    const nota = document.createElement("p");
+    nota.className = "nota";
+    nota.textContent = "iTunes no encontró esta canción. Prueba con YouTube:";
+    caja.appendChild(nota);
+  }
+  const botonYT = document.createElement("button");
+  botonYT.className = "hoja-accion";
+  botonYT.textContent = "Buscar en YouTube";
+  botonYT.onclick = async () => {
+    botonYT.disabled = true;
+    botonYT.textContent = "Buscando en YouTube…";
+    try {
+      const deYT = await buscarYouTube(cancion);
+      if (deYT === null) {
+        // Primera vez: pedir la clave y guardarla solo en el teléfono.
+        botonYT.remove();
+        const nota = document.createElement("p");
+        nota.className = "nota";
+        nota.textContent = "YouTube pide una clave gratuita de Google Cloud " +
+          "(YouTube Data API v3), restringida a gothan15.github.io/*. " +
+          "Pégala aquí: queda guardada solo en tu teléfono.";
+        const entrada = document.createElement("input");
+        entrada.type = "password";
+        entrada.placeholder = "Clave de YouTube";
+        entrada.className = "entrada-clave";
+        const guardar = document.createElement("button");
+        guardar.className = "hoja-accion";
+        guardar.textContent = "Guardar clave y buscar";
+        guardar.onclick = async () => {
+          if (!entrada.value.trim()) return;
+          localStorage.setItem("herencia-youtube-key", entrada.value.trim());
+          nota.remove(); entrada.remove(); guardar.remove();
+          abrirHojaCaratula(cancion);
+        };
+        caja.append(nota, entrada, guardar);
+        return;
+      }
+      botonYT.remove();
+      if (!deYT.length) {
+        const nota = document.createElement("p");
+        nota.className = "nota";
+        nota.textContent = "YouTube tampoco encontró nada con ese nombre.";
+        caja.appendChild(nota);
+        return;
+      }
+      for (const c of deYT.slice(0, 5)) caja.appendChild(filaCandidata(cancion, c));
+    } catch (error) {
+      botonYT.disabled = false;
+      botonYT.textContent = "Buscar en YouTube";
+      toast(error.message);
+    }
+  };
+  caja.appendChild(botonYT);
+}
+// Botón «Carátulas»: rellena en lote solo coincidencias seguras de
+// iTunes; las dudosas quedan para elegir a mano desde cada canción.
+async function buscarCaratulasFaltantes() {
+  const sinCaratula = estado.canciones.filter((c) => !c.caratula);
+  if (!sinCaratula.length) {
+    toast("Todas tus canciones ya tienen carátula.");
+    return;
+  }
+  toast("Buscando carátulas para " + sinCaratula.length + " canciones…");
+  let puestas = 0, dudosas = 0;
+  for (const cancion of sinCaratula) {
+    try {
+      const candidatas = await buscarITunes(cancion);
+      if (candidatas.length && candidatas[0].puntos >= 75) {
+        await aplicarCaratula(cancion, candidatas[0]);
+        puestas++;
+      } else {
+        dudosas++;
+      }
+    } catch {
+      dudosas++;
+    }
+  }
+  toast(puestas + " carátulas puestas" +
+    (dudosas ? "; " + dudosas + " sin coincidencia segura (menú de cada canción → Buscar carátula, con YouTube de respaldo)." : "."));
 }
 
 // ─── Arranque ───
