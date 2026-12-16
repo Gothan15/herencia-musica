@@ -59,7 +59,11 @@
   color-scheme: dark;
 }
 
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+* {
+  box-sizing: border-box; -webkit-tap-highlight-color: transparent;
+  /* Sin zoom al hacer doble tap: la app se toca como una nativa */
+  touch-action: manipulation;
+}
 html { scroll-behavior: smooth; }
 body {
   margin: 0;
@@ -232,3 +236,73 @@ input[type="search"]:focus, select:focus { border-color: var(--dorado); }
   max-width: 90vw; text-align: center;
 }
 .toast[hidden] { display: none; }
+
+/* ─── Animaciones smooth (180-460 ms, nunca bloquean el toque) ─── */
+@keyframes entrar-fila {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes subir {
+  from { opacity: 0; transform: translateY(46px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes aparecer {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes cambio-caratula {
+  from { opacity: 0.25; transform: scale(0.965); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes latido-dorado {
+  0% { box-shadow: 0 0 0 0 rgba(192, 154, 59, 0.45); }
+  70% { box-shadow: 0 0 0 14px rgba(192, 154, 59, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(192, 154, 59, 0); }
+}
+.fila, .tarjeta-lista {
+  animation: entrar-fila 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+.membrete, .herramientas, .vistas { animation: aparecer 460ms ease both; }
+.barra { animation: subir 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.reproductor { animation: subir 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.velo { animation: aparecer 220ms ease both; }
+.hoja { animation: subir 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.toast { animation: subir 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.grande-caratula.cambio { animation: cambio-caratula 460ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.boton-redondo, .boton-icono, .icono-btn, .pill {
+  transition: transform 160ms ease, background 180ms ease, color 180ms ease,
+    border-color 180ms ease, box-shadow 180ms ease;
+}
+.boton-redondo:active, .boton-icono:active, .icono-btn:active, .pill:active {
+  transform: scale(0.92);
+}
+.icono-btn.favorito svg { animation: cambio-caratula 320ms ease both; }
+body.sonando .boton-redondo.enorme { animation: latido-dorado 2.4s ease-out infinite; }
+.barra-progreso span { transition: width 240ms linear; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Candidatas de carátula (iTunes / YouTube) */
+.candidata {
+  display: flex; align-items: center; gap: 0.8rem; width: 100%;
+  padding: 0.55rem 0.4rem; border: 0; border-bottom: 1px solid var(--borde);
+  background: none; color: var(--texto); text-align: left; cursor: pointer;
+  animation: entrar-fila 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.candidata img { width: 52px; height: 52px; object-fit: cover; border-radius: 0.3rem; flex: none; }
+.candidata span { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1; }
+.candidata strong, .candidata small {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.candidata small { color: var(--texto-suave); }
+.candidata .versalitas { flex: none; }
+.entrada-clave {
+  width: 100%; padding: 0.7rem 0.8rem; margin: 0.4rem 0;
+  border: 1px solid var(--borde); border-radius: 0.3rem;
+  background: var(--tarjeta); color: var(--texto); font: inherit;
+}
+
+/* Capa siguiendo al dedo en el gesto de atrás */
+.arrastrando { transition: none !important; will-change: transform, opacity; }
