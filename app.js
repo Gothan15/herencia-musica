@@ -38,7 +38,7 @@ const estado = {
   archivos: new Map(),  // id -> Blob de audio, listo para sonar al instante
   tipos: new Map(),     // id -> tipo MIME detectado por la cabecera del archivo
   desbloqueado: false,  // el <audio> ya sonó una vez dentro de un gesto
-  letra: { abierta: false, id: null, lineas: [], indice: -1, scrollManualHasta: 0 },
+  letra: { abierta: false, id: null, lineas: [], indice: -1, scrollManualHasta: 0, cargada: false },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -1166,7 +1166,12 @@ async function buscarLetraLRCLIB(cancion) {
   const candidatas = await pedirLRCLIB("search?" + new URLSearchParams({
     track_name: titulo, ...(artista ? { artist_name: artista } : {}),
   })) || [];
-  return mejorCandidataLetra(cancion, candidatas);
+  const mejor = mejorCandidataLetra(cancion, candidatas);
+  if (mejor) return mejor;
+  // Último intento: búsqueda libre, como la de «Otra versión».
+  const libres = await pedirLRCLIB(
+    "search?q=" + encodeURIComponent((artista + " " + titulo).trim())) || [];
+  return mejorCandidataLetra(cancion, libres);
 }
 function mejorCandidataLetra(cancion, candidatas) {
   let mejor = null, mejoresPuntos = 49; // por debajo de 50 no se fía
@@ -1237,17 +1242,19 @@ async function guardarYAplicarLetra(cancion, resultado) {
 async function cargarLetra(cancion) {
   estado.letra.id = cancion.id;
   const guardada = await bdUna("letras", cancion.id).catch(() => null);
-  if (guardada) { pintarLetra(guardada); return; }
+  if (guardada) { estado.letra.cargada = true; pintarLetra(guardada); return; }
   $("letra-fuente").textContent = "Letra · buscando…";
   $("letra-lineas").innerHTML = '<p class="letra-estado">Buscando en LRCLIB…</p>';
   try {
     const resultado = await buscarLetraLRCLIB(cancion);
     if (estado.letra.id !== cancion.id) return; // cambió de canción
+    estado.letra.cargada = Boolean(resultado);
     if (resultado) await guardarYAplicarLetra(cancion, resultado);
     else pintarLetra(null);
-  } catch {
+  } catch (error) {
     if (estado.letra.id !== cancion.id) return;
-    $("letra-fuente").textContent = "Letra · sin conexión";
+    estado.letra.cargada = false;
+    $("letra-fuente").textContent = "Letra · sin conexión (" + error.name + ")";
     $("letra-lineas").innerHTML = '<p class="letra-estado">No se pudo consultar LRCLIB. Con conexión, cierra y abre la letra para reintentar.</p>';
   }
 }
@@ -1256,7 +1263,8 @@ function alternarLetra() {
   $("letra").hidden = !estado.letra.abierta;
   $("btn-letra").classList.toggle("pill-solida", estado.letra.abierta);
   const cancion = cancionActual();
-  if (estado.letra.abierta && cancion && estado.letra.id !== cancion.id) {
+  if (estado.letra.abierta && cancion &&
+      (estado.letra.id !== cancion.id || !estado.letra.cargada)) {
     cargarLetra(cancion);
   } else if (estado.letra.abierta) {
     sincronizarLetra(true);
@@ -1281,6 +1289,7 @@ async function abrirHojaLetra() {
       formatearTiempo(c.duration) + (c.syncedLyrics ? " · sincronizada" : " · plana"),
     hacer: async () => {
       estado.letra.id = cancion.id;
+      estado.letra.cargada = true;
       await guardarYAplicarLetra(cancion, c);
       toast("Letra guardada en el teléfono.");
     },
