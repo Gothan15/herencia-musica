@@ -380,10 +380,7 @@ function pintar() {
     fila.className = "fila" + (cancion.id === estado.actualId ? " sonando" : "");
 
     const principal = document.createElement("button");
-    principal.className = "fila";
-    principal.style.borderBottom = "0";
-    principal.style.padding = "0";
-    principal.style.flex = "1";
+    principal.className = "fila-principal";
     principal.innerHTML =
       '<img class="caratula mini" alt="" src="' + urlCaratula(cancion) + '">' +
       '<span class="fila-textos"><span class="fila-titulo">' + escapar(cancion.titulo) + "</span>" +
@@ -1216,7 +1213,9 @@ function datosBusquedaLetra(cancion) {
     .replace(/\((official|audio|video|lyrics?|remaster(ed)?|hd|4k)[^)]*\)/gi, " ")
     .replace(/\[[^\]]*\]/g, " ")
     .replace(/\s+/g, " ").trim();
-  let artista = cancion.artista;
+  // Canales «Topic» de YouTube: el prefijo rompe la búsqueda en LRCLIB.
+  titulo = titulo.replace(/^topic\s*-\s*/i, "").trim();
+  let artista = (cancion.artista || "").replace(/\s*-\s*topic$/i, "").trim();
   // Descargas de YouTube: «Artista - Título» metido en el título.
   if ((!artista || artista === "Artista desconocido") && titulo.includes(" - ")) {
     const partes = titulo.split(" - ");
