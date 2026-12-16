@@ -368,7 +368,18 @@ function cancionesVisibles() {
 
 function pintar() {
   const cont = $("contenido");
-  cont.classList.remove("entra"); void cont.offsetWidth; cont.classList.add("entra");
+  // La animación de entrada solo al cambiar de vista: repintar por un
+  // favorito o una edición no debe flashear la página entera.
+  const claveVista = estado.vista + "|" + (estado.listaAbierta || "");
+  if (estado.claveVistaPintada !== claveVista) {
+    estado.claveVistaPintada = claveVista;
+    cont.classList.remove("sin-animacion", "entra");
+    void cont.offsetWidth;
+    cont.classList.add("entra");
+  } else {
+    cont.classList.remove("entra");
+    cont.classList.add("sin-animacion");
+  }
   document.querySelectorAll(".vista").forEach((b) =>
     b.classList.toggle("activa", b.dataset.vista === estado.vista)
   );

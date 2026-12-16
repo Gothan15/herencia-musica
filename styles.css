@@ -461,3 +461,8 @@ input[type="range"] { transition: opacity 200ms ease; }
 .h-eq i:nth-child(5) { height: 42%; animation-delay: .6s; }
 body.sonando .h-eq i { animation-play-state: running; }
 @keyframes bailar-eq { from { transform: scaleY(.45); } to { transform: scaleY(1); } }
+
+/* Sin flash al repintar */
+html { background: var(--fondo); }
+#contenido.sin-animacion .fila,
+#contenido.sin-animacion .tarjeta-lista { animation: none; }
