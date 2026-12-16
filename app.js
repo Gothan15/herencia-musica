@@ -12,7 +12,7 @@ const ICONOS = {
   pausa: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
   siguiente: '<svg class="trazo" viewBox="0 0 24 24"><path d="M18 5v14M5 5l9 7-9 7z"/></svg>',
   anterior: '<svg class="trazo" viewBox="0 0 24 24"><path d="M6 5v14M19 5L10 12l9 7z"/></svg>',
-  aleatorio: '<svg class="trazo cruce" viewBox="0 0 24 24"><path d="M3 6c6 0 12 12 18 12"/><path d="M3 18c6 0 12-12 18-12"/></svg>',
+  aleatorio: '<svg class="trazo cruce" viewBox="0 0 24 24"><path d="M3 8c6-2 12-2 18 0"><animate attributeName="d" dur="4.8s" repeatCount="indefinite" keyTimes="0;.22;.38;.62;.78;1" values="M3 8c6-2 12-2 18 0;M3 8c6-2 12-2 18 0;M3 6c6 0 12 12 18 12;M3 16c6 2 12 2 18 0;M3 18c6 0 12-12 18-12;M3 8c6-2 12-2 18 0"/></path><path d="M3 16c6 2 12 2 18 0"><animate attributeName="d" dur="4.8s" repeatCount="indefinite" keyTimes="0;.22;.38;.62;.78;1" values="M3 16c6 2 12 2 18 0;M3 16c6 2 12 2 18 0;M3 18c6 0 12-12 18-12;M3 8c6-2 12-2 18 0;M3 6c6 0 12 12 18 12;M3 16c6 2 12 2 18 0"/></path></svg>',
   aleatorioNo: '<svg class="trazo" viewBox="0 0 24 24"><path d="M3 8c6-2 12-2 18 0"/><path d="M3 16c6 2 12 2 18 0"/></svg>',
   repetir: '<svg class="trazo giro" viewBox="0 0 24 24"><path d="M5 9a7 7 0 0 1 12-3l2 2M19 15a7 7 0 0 1-12 3l-2-2"/></svg>',
   repetirUna: '<svg class="trazo" viewBox="0 0 24 24"><path d="M5 9a7 7 0 0 1 12-3l2 2M19 15a7 7 0 0 1-12 3l-2-2"/><text x="12" y="15.5" text-anchor="middle" font-size="9" font-weight="800" fill="currentColor" stroke="none">1</text></svg>',
