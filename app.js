@@ -867,20 +867,11 @@ async function pintarAlmacenamiento() {
   el.textContent = texto;
 }
 
-// ─── Tema claro/oscuro (por defecto sigue al sistema, como el panel) ───
+// ─── Tema fijo: interfaz clara, reproductor oscuro ───
 function aplicarTema() {
-  const guardado = localStorage.getItem("herencia-tema");
-  if (guardado) document.documentElement.dataset.tema = guardado;
-  else delete document.documentElement.dataset.tema;
+  document.documentElement.dataset.tema = "claro";
+  localStorage.removeItem("herencia-tema");
 }
-$("btn-tema").onclick = () => {
-  const oscuroAhora =
-    document.documentElement.dataset.tema === "oscuro" ||
-    (!document.documentElement.dataset.tema &&
-      matchMedia("(prefers-color-scheme: dark)").matches);
-  localStorage.setItem("herencia-tema", oscuroAhora ? "claro" : "oscuro");
-  aplicarTema();
-};
 
 // ─── Eventos de la interfaz ───
 document.querySelectorAll("[data-icono]").forEach((el) => {
@@ -1452,6 +1443,12 @@ cargar().then(restaurarSesion).then(pintar);
 // Service worker: la app abre sin conexión tras la primera visita.
 if ("serviceWorker" in navigator) {
   addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.register("sw.js").then((registro) => registro.update()).catch(() => {});
+  let recargando = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (recargando) return;
+    recargando = true;
+    location.reload();
+  });
   });
 }
