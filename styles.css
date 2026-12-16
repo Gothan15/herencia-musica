@@ -501,9 +501,15 @@ svg.trazo {
 svg.trazo path { stroke-dasharray: 60; transition: stroke-dashoffset 700ms ease; }
 button:active svg.trazo path { stroke-dashoffset: 60; }
 body.sonando .activo svg.giro { animation: girar-trazo 5s linear infinite; }
-body.sonando .activo svg.cruce path { animation: cruzar-trazo 2.6s ease-in-out infinite; }
-@keyframes girar-trazo { to { transform: rotate(360deg); } }
-@keyframes cruzar-trazo {
-  0%, 100% { stroke-dashoffset: 0; }
-  50% { stroke-dashoffset: 34; }
+/* Aleatorio activo: dos líneas cruzadas con un pulso recorriéndolas
+   como un infinito, sin unirlas en una sola línea. */
+.activo svg.cruce path {
+  stroke-dasharray: 13 47;
+  animation: infinito-trazo 2.2s linear infinite;
 }
+.activo svg.cruce path:nth-child(2) { animation-delay: -1.1s; }
+@keyframes girar-trazo { to { transform: rotate(360deg); } }
+@keyframes infinito-trazo { to { stroke-dashoffset: -60; } }
+/* El texto del modo reserva su sitio: tocar aleatorio o repetir
+   no debe hacer saltar el contenido. */
+#rep-modo { min-height: 1.4em; }
