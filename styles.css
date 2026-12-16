@@ -409,3 +409,31 @@ html:has(.reproductor:not([hidden])) body { background: #171410; }
 #btn-importar { color: var(--dorado-texto); border-bottom-color: var(--dorado); }
 .pill.grande { padding: 8px 4px 10px; }
 .pill-mini { padding: 4px 2px 6px; }
+
+/* Animaciones smooth */
+:root { --suave: cubic-bezier(0.22, 1, 0.36, 1); }
+#contenido.entra { animation: entra-vista 420ms var(--suave) both; }
+@keyframes entra-vista { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.fila, .tarjeta-lista { transition: transform 220ms var(--suave), box-shadow 220ms var(--suave), border-color 220ms ease; }
+.fila:active, .tarjeta-lista:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--texto); }
+.pill { transition: color 220ms ease, border-color 260ms var(--suave), transform 180ms var(--suave); }
+.icono-btn, .boton-icono { transition: transform 180ms var(--suave), color 200ms ease; }
+.icono-btn:active, .boton-icono:active { transform: scale(0.86); }
+.boton-redondo { transition: transform 200ms var(--suave); }
+.boton-redondo:active { transform: scale(0.92); }
+.barra { animation: subir 480ms var(--suave) both; }
+.barra-titulo, .barra-artista { transition: opacity 300ms ease; }
+.reproductor { animation: subir 520ms var(--suave) both; }
+.rep-fila, .rep-controles, .progreso-zona { animation: entra-vista 560ms var(--suave) both; }
+.rep-controles { animation-delay: 70ms; }
+.letra-linea { transition: opacity 420ms ease, color 420ms ease, transform 420ms var(--suave); }
+.letra-linea.activa { transform: translateX(4px); }
+input[type="range"] { transition: opacity 200ms ease; }
+.hoja { animation: subir 420ms var(--suave) both; }
+.velo { animation: aparecer 300ms ease both; }
+.toast { animation: subir 380ms var(--suave) both; }
+.caratula { transition: transform 300ms var(--suave); }
+.fila.sonando .caratula { transform: scale(1.04); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
