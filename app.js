@@ -572,6 +572,25 @@ function abrirHojaCancion(cancion) {
       texto: "Buscar carátula en YouTube",
       hacer: () => abrirHojaCaratula(cancion),
     },
+    ...(cancion.caratula || cancion.respaldo ? [{
+      texto: "Quitar carátula y nombre de YouTube",
+      hacer: async () => {
+        await bdBorrar("caratulas", cancion.id);
+        delete cancion.caratula;
+        if (cancion.respaldo) {
+          cancion.titulo = cancion.respaldo.titulo;
+          cancion.artista = cancion.respaldo.artista;
+          delete cancion.respaldo;
+        }
+        const { caratula, ...metadatos } = cancion;
+        await bdGuardar("canciones", metadatos);
+        estado.urlsCaratulas.delete(cancion.id);
+        caratulasGeneradas.delete(cancion.id);
+        pintar();
+        if (estado.actualId === cancion.id) pintarReproductor(cancion);
+        toast("Carátula quitada y nombre restaurado.");
+      },
+    }] : []),
     {
       texto: "Letra sincronizada",
       hacer: async () => {
@@ -1118,11 +1137,44 @@ async function descargarCaratula(candidata) {
   );
   return new Promise((resolver) => lienzo.toBlob(resolver, "image/jpeg", 0.9));
 }
-async function aplicarCaratula(cancion, candidata) {
+// Si la carátula coincide (y el tiempo también), del mismo vídeo salen
+// título y artista limpios: «Artista - Título» o canal Topic.
+function metadatosDeVideo(candidata) {
+  const canal = limpiarArtista(candidata.artista || "");
+  const tituloVideo = limpiarTitulo(candidata.titulo || "");
+  if (/\s-\s*topic$/i.test(candidata.artista || "") || /topic$/i.test(canal)) {
+    return { titulo: tituloVideo, artista: canal.replace(/\s*-?\s*topic$/i, "").trim() };
+  }
+  const corte = tituloVideo.indexOf(" - ");
+  if (corte > 0) {
+    return {
+      artista: limpiarArtista(tituloVideo.slice(0, corte)),
+      titulo: limpiarTitulo(tituloVideo.slice(corte + 3)),
+    };
+  }
+  return { titulo: tituloVideo, artista: canal.replace(/vevo$/i, "").trim() };
+}
+async function aplicarCaratula(cancion, candidata, manual) {
   const blob = await descargarCaratula(candidata);
   await bdGuardar("caratulas", { id: cancion.id, caratula: blob });
   const enMemoria = estado.canciones.find((c) => c.id === cancion.id);
   if (enMemoria) enMemoria.caratula = blob;
+  // Metadatos del vídeo si el tiempo coincide (o si la eligió a mano),
+  // sin pisar nunca un nombre editado por Gothan.
+  const difTiempo = cancion.duracion && candidata.duracion
+    ? Math.abs(cancion.duracion - candidata.duracion) : 999;
+  if (!cancion.editado && (manual || difTiempo <= 5)) {
+    if (!cancion.respaldo) {
+      cancion.respaldo = { titulo: cancion.titulo, artista: cancion.artista };
+    }
+    const meta = metadatosDeVideo(candidata);
+    if (meta.titulo) cancion.titulo = meta.titulo;
+    if (meta.artista) cancion.artista = meta.artista;
+    const { caratula, ...metadatos } = cancion;
+    await bdGuardar("canciones", metadatos);
+    if (enMemoria) { enMemoria.titulo = cancion.titulo; enMemoria.artista = cancion.artista; }
+    caratulasGeneradas.delete(cancion.id);
+  }
   estado.urlsCaratulas.delete(cancion.id);
   pintar();
   if (estado.actualId === cancion.id) pintarReproductor(cancionActual());
@@ -1148,8 +1200,8 @@ function filaCandidata(cancion, candidata) {
   boton.onclick = async () => {
     cerrarHoja();
     try {
-      await aplicarCaratula(cancion, candidata);
-      toast("Carátula puesta desde " + candidata.fuente + ".");
+      await aplicarCaratula(cancion, candidata, true);
+      toast("Carátula y nombre puestos desde " + candidata.fuente + ".");
     } catch {
       toast("No se pudo guardar esa carátula.");
     }
