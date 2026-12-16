@@ -513,3 +513,6 @@ body.sonando .activo svg.giro { animation: girar-trazo 5s linear infinite; }
 /* El texto del modo reserva su sitio: tocar aleatorio o repetir
    no debe hacer saltar el contenido. */
 #rep-modo { min-height: 1.4em; }
+/* Activo en trazo tinta: ámbar el trazo, sin círculo de fondo */
+.boton-icono.interruptor.activo { background: none; color: var(--dorado); }
+#rep-modo { height: 20px; line-height: 20px; margin: 6px 0 0; }
