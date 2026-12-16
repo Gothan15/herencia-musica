@@ -8,8 +8,8 @@
   <meta name="description" content="Reproductor de música local con la estética Herencia de USB Monitor: blanco roto, negro carbón y dorado.">
   <!-- Instalable como PWA -->
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#F0F3F6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0E0B07" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F5EFE1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#171410" media="(prefers-color-scheme: dark)">
   <!-- iOS: pantalla completa al añadir a pantalla de inicio -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,26 +17,32 @@
   <meta name="apple-mobile-web-app-title" content="Herencia">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <!-- Tipografía Herencia: Playfair Display, Inter y JetBrains Mono.
-       Si no hay conexión, caen a Georgia/system-ui sin romperse. -->
+  <!-- Tipografía de ¿Hay Luz?: Schibsted Grotesk y Space Mono.
+       Si no hay conexión, caen a system-ui sin romperse. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <!-- Membrete editorial, como la cabecera de usb_monitor -->
+  <!-- Membrete de periódico, como ¿Hay Luz? -->
   <header class="membrete">
+    <div class="parte versalitas">
+      <span>El parte musical</span>
+      <span>Edición para iPhone</span>
+      <span>La Habana</span>
+    </div>
     <div class="marca">
-      <span class="marca-inicial" aria-hidden="true">H</span>
       <div>
         <p class="versalitas dorado">Biblioteca local</p>
-        <h1>Herencia</h1>
+        <h1>¿Suena<span class="interrogacion">?</span></h1>
+      </div>
+      <div class="marca-derecha">
+        <img class="marca-icono" src="icons/icon-192.png" alt="" aria-hidden="true">
+        <button id="btn-tema" class="pill" type="button" aria-label="Cambiar tema claro u oscuro">Tema</button>
       </div>
     </div>
-    <button id="btn-tema" class="pill pill-borde" type="button" aria-label="Cambiar tema claro u oscuro">Tema</button>
   </header>
-  <div class="filete-dorado" aria-hidden="true"></div>
 
   <main>
     <!-- Buscador y orden -->
@@ -82,7 +88,7 @@
 
     <footer class="pie">
       <p id="almacenamiento" class="versalitas"></p>
-      <p class="versalitas">Herencia · blanco, negro y dorado</p>
+      <p class="versalitas">Herencia · Música</p>
     </footer>
   </main>
 
