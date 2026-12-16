@@ -303,3 +303,6 @@ body.sonando .boton-redondo.enorme { animation: latido-dorado 2.4s ease-out infi
   border: 1px solid var(--borde); border-radius: 0.3rem;
   background: var(--tarjeta); color: var(--texto); font: inherit;
 }
+
+/* Capa siguiendo al dedo en el gesto de atrás */
+.arrastrando { transition: none !important; will-change: transform, opacity; }

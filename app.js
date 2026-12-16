@@ -1136,6 +1136,73 @@ async function buscarCaratulasFaltantes() {
     (dudosas ? "; " + dudosas + " sin coincidencia segura (menú de cada canción → Buscar carátula, con YouTube de respaldo)." : "."));
 }
 
+// ─── Gesto de atrás: deslizar desde el borde izquierdo ───
+// Como en iOS: la capa de arriba sigue al dedo y, si el deslizamiento
+// pasa del umbral, se vuelve atrás (reproductor, hoja, lista abierta
+// o vista, en ese orden). Si no llega, la capa regresa a su sitio.
+function capaSuperior() {
+  if (!$("hoja").hidden) return $("hoja");
+  if (!$("reproductor").hidden) return $("reproductor");
+  return document.querySelector("main");
+}
+function hayAtras() {
+  return !$("hoja").hidden || !$("reproductor").hidden ||
+    Boolean(estado.listaAbierta) || estado.vista !== "biblioteca";
+}
+function irAtras() {
+  if (!$("hoja").hidden) { cerrarHoja(); return; }
+  if (!$("reproductor").hidden) { $("reproductor").hidden = true; return; }
+  if (estado.listaAbierta) { estado.listaAbierta = null; pintar(); return; }
+  if (estado.vista !== "biblioteca") {
+    estado.vista = "biblioteca";
+    document.querySelectorAll(".vista").forEach((b) =>
+      b.classList.toggle("activa", b.dataset.vista === "biblioteca"));
+    pintar();
+  }
+}
+(function gestoAtras() {
+  let inicioX = null, inicioY = null, capa = null, dx = 0;
+  document.addEventListener("touchstart", (e) => {
+    const toque = e.touches[0];
+    if (toque.clientX > 28 || !hayAtras()) return; // solo desde el borde
+    inicioX = toque.clientX;
+    inicioY = toque.clientY;
+    dx = 0;
+    capa = capaSuperior();
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (inicioX === null || !capa) return;
+    const toque = e.touches[0];
+    dx = toque.clientX - inicioX;
+    const dy = Math.abs(toque.clientY - inicioY);
+    if (dx <= 0 || dy > dx * 1.4) return; // gesto vertical: no es atrás
+    e.preventDefault();
+    capa.classList.add("arrastrando");
+    capa.style.transform = "translateX(" + dx + "px)";
+    capa.style.opacity = String(Math.max(0.55, 1 - dx / 500));
+  }, { passive: false });
+  const soltar = () => {
+    if (inicioX === null || !capa) return;
+    const completar = dx > 80;
+    capa.classList.remove("arrastrando");
+    capa.style.transition = "transform 240ms cubic-bezier(0.22,1,0.36,1), opacity 240ms ease";
+    capa.style.transform = completar ? "translateX(100%)" : "";
+    capa.style.opacity = completar ? "0" : "";
+    const capaSuelta = capa;
+    setTimeout(() => {
+      capaSuelta.style.transition = "";
+      capaSuelta.style.transform = "";
+      capaSuelta.style.opacity = "";
+      if (completar) irAtras();
+    }, 240);
+    inicioX = inicioY = null;
+    capa = null;
+    dx = 0;
+  };
+  document.addEventListener("touchend", soltar, { passive: true });
+  document.addEventListener("touchcancel", soltar, { passive: true });
+})();
+
 // ─── Arranque ───
 aplicarTema();
 pintarBotonesPlay();
