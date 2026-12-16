@@ -354,3 +354,11 @@ body.sonando .disco { animation-play-state: running; }
 
 /* Capa siguiendo al dedo en el gesto de atrás */
 .arrastrando { transition: none !important; will-change: transform, opacity; }
+
+/* Cerrar del reproductor: texto con raya ámbar, sin óvalo */
+#btn-cerrar-reproductor {
+  background: none; border: 0; border-radius: 0; box-shadow: none;
+  padding: 4px 2px 6px; color: var(--texto); font-weight: 800;
+  border-bottom: 3px solid var(--dorado);
+}
+#btn-cerrar-reproductor:active { transform: translateY(1px); }
