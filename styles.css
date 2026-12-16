@@ -362,3 +362,15 @@ body.sonando .disco { animation-play-state: running; }
   border-bottom: 3px solid var(--dorado);
 }
 #btn-cerrar-reproductor:active { transform: translateY(1px); }
+
+/* Reproductor como el mock: columna estrecha y letra sin scrollbar */
+.reproductor > * { max-width: 520px; }
+.reproductor .controles { max-width: 430px; }
+.letra-cabecera { border-bottom: 0; }
+.letra-lineas {
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(transparent, black 36px, black calc(100% - 36px), transparent);
+  mask-image: linear-gradient(transparent, black 36px, black calc(100% - 36px), transparent);
+}
+.letra-lineas::-webkit-scrollbar { display: none; }
+.reproductor h2 { font-size: clamp(1.35rem, 6vw, 1.7rem); }
