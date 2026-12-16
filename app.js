@@ -307,9 +307,9 @@ function pintar() {
   contenido.innerHTML = "";
 
   if (estado.vista === "listas" && !estado.listaAbierta) {
-    $("resumen").textContent = estado.listas.length
+    $("resumen").textContent = "03 · Listas — " + (estado.listas.length
       ? estado.listas.length + (estado.listas.length === 1 ? " lista" : " listas")
-      : "Aún no hay listas";
+      : "aún no hay listas");
     const botonNueva = document.createElement("button");
     botonNueva.className = "btn-nueva-lista";
     botonNueva.textContent = "+ Nueva lista";
@@ -357,7 +357,9 @@ function pintar() {
     volver.onclick = () => { estado.listaAbierta = null; pintar(); };
     contenido.appendChild(volver);
   }
-  $("resumen").textContent = hayCanciones ? resumen : "";
+  const seccion = estado.vista === "favoritos" ? "02 · Favoritos — "
+    : estado.vista === "listas" ? "03 · " : "01 · Biblioteca — ";
+  $("resumen").textContent = hayCanciones ? seccion + resumen : "";
 
   if (hayCanciones && !visibles.length) {
     const p = document.createElement("p");
