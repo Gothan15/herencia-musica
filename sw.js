@@ -2,7 +2,7 @@
 // Cachea la carcasa de la app para abrir sin conexión; las canciones
 // no pasan por aquí, viven en IndexedDB dentro del teléfono.
 
-const CACHE = "herencia-musica-v22";
+const CACHE = "herencia-musica-v23";
 const CARCASA = [
   "./",
   "./index.html",

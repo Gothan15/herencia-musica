@@ -276,12 +276,22 @@ function leerDuracion(archivo) {
 // ─── Importar canciones desde Archivos ───
 // ─── Parser de títulos: fuera coletillas de descarga ───
 function limpiarTitulo(titulo) {
-  let t = String(titulo || "");
+  let t = String(titulo || "").replace(/_+/g, " ");
   // Segmentos entre paréntesis/corchetes que son coletilla, no parte del tema:
   // (Official Music Video), (128kbit_AAC), [HD], (Lyrics), (Remastered 2011)…
   t = t.replace(/[([][^)\]]*(official|oficial|music\s*video|lyric|audio|video|visualizer|remaster|kbit|kbps|aac|mp3|flac|hd|4k|8k)[^)\]]*[)\]]/gi, " ");
-  // Coletillas sueltas al final, con o sin separador.
-  t = t.replace(/\s*[-|]?\s*(official\s+)?(lyric\s+video|music\s+video|video\s+oficial|audio\s+oficial|official\s+audio|official\s+video|lyrics?|audio|video|visualizer|hd|4k)\s*$/i, "");
+  // Coletillas sueltas encadenadas al final: «OFFICIAL VIDEO 128kbit 2»,
+  // «(128kbit_AAC) (2)», «Official Audio 320kbps»… se quitan en bucle.
+  let antes;
+  do {
+    antes = t;
+    t = t.replace(/\s*[-|]?\s*(official\s+)?(lyric\s+video|music\s+video|video\s+oficial|audio\s+oficial|official\s+audio|official\s+video|lyrics?|audio|video|visualizer|hd|4k|8k)\s*$/i, "");
+    t = t.replace(/[\s_-]*\d+\s*(kbit|kbps)(\s*(aac|mp3|flac))?\s*$/i, "");
+    t = t.replace(/\s*\(\d+\)\s*$/, "");
+    t = t.replace(/\s+\d+\s*$/, (m) => (/kbit|kbps|video|audio/i.test(antes) ? "" : m));
+  } while (t !== antes);
+  // «feat guardin» sin punto ni paréntesis queda como «(feat. guardin)».
+  t = t.replace(/\s+feat\.?\s+([^()]+)$/i, " (feat. $1)");
   t = t.replace(/^topic\s*-\s*/i, "");
   // Guiones bajos de nombre de archivo y espacios de sobra.
   t = t.replace(/_+/g, " ").replace(/\s+/g, " ").replace(/\s*[-|]\s*$/, "").trim();
@@ -840,6 +850,15 @@ async function cargar() {
     ...c,
     titulo: limpiarTitulo(c.titulo),
     artista: limpiarArtista(c.artista),
+    ...(function () {
+      const art = limpiarArtista(c.artista);
+      const tit = limpiarTitulo(c.titulo);
+      if ((!art || /^artista desconocido$/i.test(art)) && tit.includes(" - ")) {
+        const partes = tit.split(" - ");
+        return { artista: partes[0].trim(), titulo: partes.slice(1).join(" - ").trim() };
+      }
+      return {};
+    })(),
     caratula: caratulas.get(c.id) || c.caratula || null,
   }));
   for (const c of estado.canciones) {
