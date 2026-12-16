@@ -1,4 +1,4 @@
-// La gaveta — reproductor local para iPhone (PWA).
+// Honda — reproductor local para iPhone (PWA).
 // Las canciones viven en IndexedDB dentro del teléfono: sin servidor,
 // sin cuenta y sin conexión una vez importadas. El audio va siempre
 // por el elemento <audio> nativo, que es lo que iOS deja seguir
@@ -159,7 +159,7 @@ function caratulaGenerada(cancion) {
   ctx.fillStyle = "#F2A007"; ctx.fillRect(0, 0, 600, 18);
   ctx.fillStyle = "#F2A007";
   ctx.font = '700 30px "Space Mono", monospace';
-  ctx.fillText((cancion.artista || "La gaveta").toUpperCase().slice(0, 26), 48, 96);
+  ctx.fillText((cancion.artista || "Honda").toUpperCase().slice(0, 26), 48, 96);
   const palabras = (cancion.titulo || "Sin título").toUpperCase().split(/\s+/);
   let tamano = 92, lineas = [];
   while (tamano > 40) {
@@ -179,7 +179,7 @@ function caratulaGenerada(cancion) {
   ctx.fillStyle = "#F2A007"; ctx.fillRect(48, 516, 120, 8);
   ctx.font = '700 26px "Space Mono", monospace';
   ctx.fillStyle = "#CFC3A5";
-  ctx.fillText("LA GAVETA", 48, 562);
+  ctx.fillText("HONDA", 48, 562);
   const url = lienzo.toDataURL("image/png");
   caratulasGeneradas.set(clave, url);
   return url;
@@ -745,7 +745,7 @@ function pintarReproductor(cancion) {
   $("barra-caratula").src = urlCaratula(c);
   $("rep-titulo").textContent = c.titulo;
   $("rep-artista").textContent = c.artista;
-  $("rep-album").textContent = c.album || "La gaveta";
+  $("rep-album").textContent = c.album || "Honda";
   const caratulaRep = $("rep-caratula");
   if (caratulaRep.src !== urlCaratula(c)) {
     caratulaRep.src = urlCaratula(c);
@@ -763,7 +763,7 @@ function pintarReproductor(cancion) {
       navigator.mediaSession.metadata = new MediaMetadata({
       title: c.titulo,
       artist: c.artista,
-      album: c.album || "La gaveta",
+      album: c.album || "Honda",
         artwork: [{ src: urlCaratula(c), sizes: "512x512" }],
       });
     } catch { /* carátula no aceptada: el resto sigue */ }
