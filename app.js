@@ -145,8 +145,47 @@ function toast(mensaje) {
   clearTimeout(temporizadorToast);
   temporizadorToast = setTimeout(() => (el.hidden = true), 3400);
 }
+// Sin carátula: cartel generado con el nombre de la canción, estilo Tinta.
+const caratulasGeneradas = new Map();
+function caratulaGenerada(cancion) {
+  const clave = `${cancion.id}|${cancion.titulo}|${cancion.artista}`;
+  if (caratulasGeneradas.has(clave)) return caratulasGeneradas.get(clave);
+  const lienzo = document.createElement("canvas");
+  lienzo.width = lienzo.height = 600;
+  const ctx = lienzo.getContext("2d");
+  const fondo = ctx.createLinearGradient(0, 0, 600, 600);
+  fondo.addColorStop(0, "#2C251B"); fondo.addColorStop(1, "#171410");
+  ctx.fillStyle = fondo; ctx.fillRect(0, 0, 600, 600);
+  ctx.fillStyle = "#F2A007"; ctx.fillRect(0, 0, 600, 18);
+  ctx.fillStyle = "#F2A007";
+  ctx.font = '700 30px "Space Mono", monospace';
+  ctx.fillText((cancion.artista || "Herencia").toUpperCase().slice(0, 26), 48, 96);
+  const palabras = (cancion.titulo || "Sin título").toUpperCase().split(/\s+/);
+  let tamano = 92, lineas = [];
+  while (tamano > 40) {
+    ctx.font = `900 ${tamano}px "Schibsted Grotesk", system-ui, sans-serif`;
+    lineas = []; let linea = "";
+    for (const palabra of palabras) {
+      const prueba = linea ? `${linea} ${palabra}` : palabra;
+      if (ctx.measureText(prueba).width > 504 && linea) { lineas.push(linea); linea = palabra; }
+      else linea = prueba;
+    }
+    if (linea) lineas.push(linea);
+    if (lineas.length <= 4) break;
+    tamano -= 12;
+  }
+  ctx.fillStyle = "#F5EFE1";
+  lineas.slice(0, 4).forEach((linea, i) => ctx.fillText(linea, 48, 210 + i * (tamano * 1.08)));
+  ctx.fillStyle = "#F2A007"; ctx.fillRect(48, 516, 120, 8);
+  ctx.font = '700 26px "Space Mono", monospace';
+  ctx.fillStyle = "#CFC3A5";
+  ctx.fillText("HERENCIA · MÚSICA", 48, 562);
+  const url = lienzo.toDataURL("image/png");
+  caratulasGeneradas.set(clave, url);
+  return url;
+}
 function urlCaratula(cancion) {
-  if (!cancion.caratula) return CARATULA_DEFECTO;
+  if (!cancion.caratula) return caratulaGenerada(cancion);
   if (!estado.urlsCaratulas.has(cancion.id)) {
     estado.urlsCaratulas.set(cancion.id, URL.createObjectURL(cancion.caratula));
   }
