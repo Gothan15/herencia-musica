@@ -1137,6 +1137,10 @@ function datosBusquedaLetra(cancion) {
     .replace(/\((official|audio|video|lyrics?|remaster(ed)?|hd|4k)[^)]*\)/gi, " ")
     .replace(/\[[^\]]*\]/g, " ")
     .replace(/\s+/g, " ").trim();
+  // Coletillas de YouTube sin paréntesis: «Official Lyric Video» y kin.
+  titulo = titulo.replace(
+    /\s*[-|]?\s*(official\s+)?(lyric\s+video|music\s+video|video\s+oficial|audio\s+oficial|official\s+audio|official\s+video|lyrics?|audio|video|hd|4k)\s*$/i,
+    "").trim();
   // Canales «Topic» de YouTube: el prefijo rompe la búsqueda en LRCLIB.
   titulo = titulo.replace(/^topic\s*-\s*/i, "").trim();
   let artista = (cancion.artista || "").replace(/\s*-\s*topic$/i, "").trim();
