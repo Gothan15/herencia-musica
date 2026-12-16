@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <!-- viewport-fit=cover: la app usa toda la pantalla del iPhone, notch incluido -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Herencia · Música</title>
+  <meta name="description" content="Reproductor de música local con la estética Herencia de USB Monitor: blanco roto, negro carbón y dorado.">
+  <!-- Instalable como PWA -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#F0F3F6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0E0B07" media="(prefers-color-scheme: dark)">
+  <!-- iOS: pantalla completa al añadir a pantalla de inicio -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Herencia">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <!-- Tipografía Herencia: Playfair Display, Inter y JetBrains Mono.
+       Si no hay conexión, caen a Georgia/system-ui sin romperse. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Membrete editorial, como la cabecera de usb_monitor -->
+  <header class="membrete">
+    <div class="marca">
+      <span class="marca-inicial" aria-hidden="true">H</span>
+      <div>
+        <p class="versalitas dorado">Biblioteca local</p>
+        <h1>Herencia</h1>
+      </div>
+    </div>
+    <button id="btn-tema" class="pill pill-borde" type="button" aria-label="Cambiar tema claro u oscuro">Tema</button>
+  </header>
+  <div class="filete-dorado" aria-hidden="true"></div>
+
+  <main>
+    <!-- Buscador y orden -->
+    <section class="herramientas">
+      <label class="buscador">
+        <span class="versalitas">Buscar</span>
+        <input id="busqueda" type="search" placeholder="Título, artista o álbum" autocomplete="off">
+      </label>
+      <label class="orden">
+        <span class="versalitas">Orden</span>
+        <select id="orden">
+          <option value="recientes">Recientes</option>
+          <option value="titulo">Título</option>
+          <option value="artista">Artista</option>
+        </select>
+      </label>
+    </section>
+
+    <!-- Vistas: biblioteca, favoritos y listas -->
+    <nav class="vistas" aria-label="Vistas">
+      <button class="pill vista activa" data-vista="biblioteca" type="button">Biblioteca</button>
+      <button class="pill vista" data-vista="favoritos" type="button">Favoritos</button>
+      <button class="pill vista" data-vista="listas" type="button">Listas</button>
+      <span class="espacio"></span>
+      <button id="btn-importar" class="pill pill-solida" type="button">+ Importar</button>
+      <input id="selector-archivos" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" multiple hidden>
+    </nav>
+
+    <p id="resumen" class="resumen versalitas" aria-live="polite"></p>
+
+    <!-- Lista de canciones o de listas, según la vista -->
+    <section id="contenido"></section>
+
+    <!-- Estado vacío -->
+    <section id="vacio" class="vacio" hidden>
+      <p class="versalitas dorado">Sin canciones todavía</p>
+      <h2>Tu música, en el teléfono</h2>
+      <p>Importa tus MP3 o M4A una vez y quedan guardados dentro de la app para oírlos sin conexión. En el iPhone se eligen desde Archivos.</p>
+      <button id="btn-importar-vacio" class="pill pill-solida grande" type="button">Importar canciones</button>
+      <p class="nota">Consejo: instala primero la app en la pantalla de inicio y luego importa, para que iOS conserve mejor la biblioteca.</p>
+    </section>
+
+    <footer class="pie">
+      <p id="almacenamiento" class="versalitas"></p>
+      <p class="versalitas">Herencia · blanco, negro y dorado</p>
+    </footer>
+  </main>
+
+  <!-- Barra del reproductor -->
+  <section id="barra" class="barra" hidden>
+    <button id="barra-info" class="barra-info" type="button" aria-label="Abrir reproductor">
+      <img id="barra-caratula" class="caratula mini" alt="">
+      <span class="barra-textos">
+        <strong id="barra-titulo"></strong>
+        <small id="barra-artista"></small>
+      </span>
+    </button>
+    <button id="barra-play" class="boton-redondo" type="button" aria-label="Reproducir o pausar"></button>
+    <button id="barra-siguiente" class="boton-icono" type="button" aria-label="Siguiente"><span data-icono="siguiente"></span></button>
+    <div class="barra-progreso"><span id="barra-progreso-relleno"></span></div>
+  </section>
+
+  <!-- Reproductor a pantalla completa -->
+  <section id="reproductor" class="reproductor" hidden aria-label="Reproductor">
+    <button id="btn-cerrar-reproductor" class="pill pill-borde cerrar" type="button">Cerrar</button>
+    <img id="rep-caratula" class="caratula grande-caratula" alt="Carátula">
+    <p class="versalitas dorado" id="rep-album"></p>
+    <h2 id="rep-titulo"></h2>
+    <p id="rep-artista" class="rep-artista"></p>
+
+    <input id="rep-progreso" type="range" min="0" max="1000" value="0" aria-label="Progreso">
+    <div class="tiempos mono"><span id="rep-actual">0:00</span><span id="rep-total">0:00</span></div>
+
+    <div class="controles">
+      <button id="btn-aleatorio" class="boton-icono interruptor" type="button" aria-label="Aleatorio"><span data-icono="aleatorio"></span></button>
+      <button id="btn-anterior" class="boton-icono grande-icono" type="button" aria-label="Anterior"><span data-icono="anterior"></span></button>
+      <button id="btn-play" class="boton-redondo enorme" type="button" aria-label="Reproducir o pausar"></button>
+      <button id="btn-siguiente" class="boton-icono grande-icono" type="button" aria-label="Siguiente"><span data-icono="siguiente"></span></button>
+      <button id="btn-repetir" class="boton-icono interruptor" type="button" aria-label="Repetir"><span data-icono="repetir"></span></button>
+    </div>
+    <p id="rep-modo" class="versalitas modo"></p>
+  </section>
+
+  <!-- Hoja de acciones de una canción -->
+  <div id="velo" class="velo" hidden></div>
+  <section id="hoja" class="hoja" hidden aria-label="Acciones">
+    <p class="versalitas dorado" id="hoja-titulo"></p>
+    <div id="hoja-acciones"></div>
+    <button id="hoja-cancelar" class="pill pill-borde ancho" type="button">Cancelar</button>
+  </section>
+
+  <div id="toast" class="toast" hidden role="status"></div>
+
+  <!-- Un solo elemento <audio> reutilizado: es la vía que iOS deja
+       seguir sonando con la pantalla bloqueada. Nada de Web Audio. -->
+  <audio id="audio" preload="metadata"></audio>
+
+  <script src="app.js"></script>
+</body>
+</html>
