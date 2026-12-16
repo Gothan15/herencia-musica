@@ -572,6 +572,25 @@ function abrirHojaCancion(cancion) {
       texto: "Buscar carátula en YouTube",
       hacer: () => abrirHojaCaratula(cancion),
     },
+    ...(cancion.caratula || cancion.respaldo ? [{
+      texto: "Quitar carátula y nombre de YouTube",
+      hacer: async () => {
+        await bdBorrar("caratulas", cancion.id);
+        delete cancion.caratula;
+        if (cancion.respaldo) {
+          cancion.titulo = cancion.respaldo.titulo;
+          cancion.artista = cancion.respaldo.artista;
+          delete cancion.respaldo;
+        }
+        const { caratula, ...metadatos } = cancion;
+        await bdGuardar("canciones", metadatos);
+        estado.urlsCaratulas.delete(cancion.id);
+        caratulasGeneradas.delete(cancion.id);
+        pintar();
+        if (estado.actualId === cancion.id) pintarReproductor(cancion);
+        toast("Carátula quitada y nombre restaurado.");
+      },
+    }] : []),
     {
       texto: "Letra sincronizada",
       hacer: async () => {
@@ -1145,6 +1164,9 @@ async function aplicarCaratula(cancion, candidata, manual) {
   const difTiempo = cancion.duracion && candidata.duracion
     ? Math.abs(cancion.duracion - candidata.duracion) : 999;
   if (!cancion.editado && (manual || difTiempo <= 5)) {
+    if (!cancion.respaldo) {
+      cancion.respaldo = { titulo: cancion.titulo, artista: cancion.artista };
+    }
     const meta = metadatosDeVideo(candidata);
     if (meta.titulo) cancion.titulo = meta.titulo;
     if (meta.artista) cancion.artista = meta.artista;
