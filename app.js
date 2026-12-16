@@ -43,19 +43,45 @@ const estado = {
   repetir: "no",        // no | todo | una
   urlActual: null,      // objectURL del audio en curso
   urlsCaratulas: new Map(),
+  archivos: new Map(),  // id -> Blob de audio, listo para sonar al instante
+  urlsAudio: new Map(), // id -> objectURL ya creado
 };
 
 const $ = (id) => document.getElementById(id);
 const audio = $("audio");
 
-// ─── IndexedDB: canciones (con su archivo) y listas ───
+// ─── IndexedDB: metadatos, archivos y listas por separado ───
 function abrirBD() {
   return new Promise((resolver, rechazar) => {
-    const peticion = indexedDB.open("herencia-musica", 1);
-    peticion.onupgradeneeded = () => {
+    const peticion = indexedDB.open("herencia-musica", 2);
+    peticion.onupgradeneeded = (evento) => {
       const bd = peticion.result;
-      bd.createObjectStore("canciones", { keyPath: "id" });
-      bd.createObjectStore("listas", { keyPath: "id" });
+      if (evento.oldVersion < 1) {
+        bd.createObjectStore("canciones", { keyPath: "id" });
+        bd.createObjectStore("listas", { keyPath: "id" });
+      }
+      if (evento.oldVersion < 2) {
+        // Migración v1 -> v2: el archivo y la carátula salen del registro
+        // de la canción a su propio almacén, sin perder la biblioteca.
+        const archivos = bd.createObjectStore("archivos", { keyPath: "id" });
+        const canciones = peticion.transaction.objectStore("canciones");
+        canciones.openCursor().onsuccess = (e) => {
+          const cursor = e.target.result;
+          if (!cursor) return;
+          const cancion = cursor.value;
+          if (cancion.archivo || cancion.caratula) {
+            archivos.put({
+              id: cancion.id,
+              archivo: cancion.archivo || null,
+              caratula: cancion.caratula || null,
+            });
+            delete cancion.archivo;
+            delete cancion.caratula;
+            cursor.update(cancion);
+          }
+          cursor.continue();
+        };
+      }
     };
     peticion.onsuccess = () => resolver(peticion.result);
     peticion.onerror = () => rechazar(peticion.error);
@@ -216,9 +242,12 @@ async function importar(archivos) {
       tamano: archivo.size,
       favorito: false,
       anadida: Date.now() + importadas,
-      archivo, // el Blob completo: esto es lo que suena sin conexión
     };
+    const caratula = cancion.caratula;
+    delete cancion.caratula;
     await bdGuardar("canciones", cancion);
+    // El Blob completo va aparte: esto es lo que suena sin conexión.
+    await bdGuardar("archivos", { id: cancion.id, archivo, caratula });
     importadas++;
   }
   await cargar();
@@ -321,7 +350,7 @@ function pintar() {
     contenido.appendChild(p);
   }
 
-  for (const cancion of visibles) {
+  visibles.forEach((cancion, indiceFila) => {
     const fila = document.createElement("div");
     fila.className = "fila" + (cancion.id === estado.actualId ? " sonando" : "");
 
@@ -353,18 +382,22 @@ function pintar() {
     menu.setAttribute("aria-label", "Acciones de " + cancion.titulo);
     menu.onclick = () => abrirHojaCancion(cancion);
 
+    fila.style.setProperty("--i", Math.min(indiceFila, 12));
     fila.append(principal, corazon, menu);
     contenido.appendChild(fila);
-  }
+  });
 }
 
 async function alternarFavorito(id) {
-  const completa = await bdUna("canciones", id);
-  if (!completa) return;
-  completa.favorito = !completa.favorito;
-  await bdGuardar("canciones", completa);
+  const meta = await bdUna("canciones", id);
+  if (!meta) return;
+  meta.favorito = !meta.favorito;
+  // Solo metadatos: el archivo no se toca ni se re-guarda.
+  delete meta.archivo;
+  delete meta.caratula;
+  await bdGuardar("canciones", meta);
   const enMemoria = estado.canciones.find((c) => c.id === id);
-  if (enMemoria) enMemoria.favorito = completa.favorito;
+  if (enMemoria) enMemoria.favorito = meta.favorito;
   pintar();
 }
 
@@ -450,6 +483,9 @@ function abrirHojaCancion(cancion) {
     hacer: async () => {
       if (!confirm("¿Eliminar «" + cancion.titulo + "» de la biblioteca?")) return;
       await bdBorrar("canciones", cancion.id);
+      await bdBorrar("archivos", cancion.id);
+      estado.archivos.delete(cancion.id);
+      estado.urlsAudio.delete(cancion.id);
       for (const lista of estado.listas) {
         if (lista.ids.includes(cancion.id)) {
           lista.ids = lista.ids.filter((id) => id !== cancion.id);
@@ -497,28 +533,47 @@ async function reproducirCola(ids, indice) {
   estado.cola = ids.slice();
   await reproducirEn(indice);
 }
-async function reproducirEn(indice) {
-  if (indice < 0 || indice >= estado.cola.length) return;
-  const id = estado.cola[indice];
-  const completa = await bdUna("canciones", id);
-  if (!completa) {
-    toast("Esa canción ya no está en la biblioteca.");
-    return;
+function urlAudio(id, archivo) {
+  if (!estado.urlsAudio.has(id)) {
+    estado.urlsAudio.set(id, URL.createObjectURL(archivo));
   }
-  estado.indice = indice;
-  estado.actualId = id;
-  if (estado.urlActual) URL.revokeObjectURL(estado.urlActual);
-  estado.urlActual = URL.createObjectURL(completa.archivo);
+  return estado.urlsAudio.get(id);
+}
+function sonar(id, archivo) {
+  estado.urlActual = urlAudio(id, archivo);
   audio.src = estado.urlActual;
   // Sesión de audio de reproducción: suena aunque el interruptor de
   // silencio esté puesto y iOS la trata como música de verdad.
   if (navigator.audioSession) {
     try { navigator.audioSession.type = "playback"; } catch { /* sin soporte */ }
   }
-  await audio.play().catch(() => toast("Toca reproducir para empezar."));
-  pintarReproductor(completa);
+  // play() se llama en el acto, dentro del gesto del toque: si antes
+  // se espera a IndexedDB, iOS lo rechaza y la canción no arranca.
+  audio.play().catch(() =>
+    toast("iOS frenó el arranque: toca el botón de reproducir de abajo.")
+  );
+  pintarReproductor(cancionActual());
   pintar();
   guardarSesion();
+}
+async function reproducirEn(indice) {
+  if (indice < 0 || indice >= estado.cola.length) return;
+  const id = estado.cola[indice];
+  estado.indice = indice;
+  estado.actualId = id;
+  const enMemoria = estado.archivos.get(id);
+  if (enMemoria) {
+    sonar(id, enMemoria);
+    return;
+  }
+  // Respaldo por si el archivo no estaba cargado en memoria.
+  const registro = await bdUna("archivos", id);
+  if (!registro || !registro.archivo) {
+    toast("Esa canción ya no está en la biblioteca.");
+    return;
+  }
+  estado.archivos.set(id, registro.archivo);
+  sonar(id, registro.archivo);
 }
 function cancionActual() {
   return estado.canciones.find((c) => c.id === estado.actualId) || null;
@@ -581,7 +636,13 @@ function pintarReproductor(cancion) {
   $("rep-titulo").textContent = c.titulo;
   $("rep-artista").textContent = c.artista;
   $("rep-album").textContent = c.album || "Herencia · Música";
-  $("rep-caratula").src = urlCaratula(c);
+  const caratulaRep = $("rep-caratula");
+  if (caratulaRep.src !== urlCaratula(c)) {
+    caratulaRep.src = urlCaratula(c);
+    caratulaRep.classList.remove("cambio");
+    void caratulaRep.offsetWidth; // reinicia la animación de cambio
+    caratulaRep.classList.add("cambio");
+  }
   $("rep-total").textContent = formatearTiempo(c.duracion || audio.duration);
   pintarBotonesPlay();
   pintarModo();
@@ -598,6 +659,7 @@ function pintarReproductor(cancion) {
   }
 }
 function pintarBotonesPlay() {
+  document.body.classList.toggle("sonando", !audio.paused);
   const icono = audio.paused ? ICONOS.play : ICONOS.pausa;
   $("barra-play").innerHTML = icono;
   $("btn-play").innerHTML = icono;
@@ -637,9 +699,9 @@ async function restaurarSesion() {
     if (!estado.cola.length) return;
     estado.indice = Math.min(Math.max(sesion.indice || 0, 0), estado.cola.length - 1);
     estado.actualId = estado.cola[estado.indice];
-    const completa = await bdUna("canciones", estado.actualId);
-    if (!completa) return;
-    estado.urlActual = URL.createObjectURL(completa.archivo);
+    const archivo = estado.archivos.get(estado.actualId);
+    if (!archivo) return;
+    estado.urlActual = urlAudio(estado.actualId, archivo);
     audio.src = estado.urlActual;
     audio.addEventListener("loadedmetadata", function alCargar() {
       audio.removeEventListener("loadedmetadata", alCargar);
@@ -647,15 +709,25 @@ async function restaurarSesion() {
         audio.currentTime = sesion.posicion;
       }
     });
-    pintarReproductor(completa);
+    pintarReproductor(cancionActual());
   } catch { /* sesión corrupta: se empieza de cero */ }
 }
 
 // ─── Carga inicial ───
 async function cargar() {
-  const [canciones, listas] = await Promise.all([bdTodas("canciones"), bdTodas("listas")]);
-  // En memoria solo metadatos y carátula; el archivo se pide al sonar.
-  estado.canciones = canciones.map(({ archivo, ...resto }) => resto);
+  const [canciones, listas, archivos] = await Promise.all([
+    bdTodas("canciones"), bdTodas("listas"), bdTodas("archivos"),
+  ]);
+  // Referencias a los Blob en memoria (no cargan el audio entero):
+  // permiten que play() ocurra dentro del gesto del toque.
+  estado.archivos = new Map(
+    archivos.filter((a) => a.archivo).map((a) => [a.id, a.archivo])
+  );
+  const caratulas = new Map(archivos.map((a) => [a.id, a.caratula]));
+  estado.canciones = canciones.map((c) => ({
+    ...c,
+    caratula: caratulas.get(c.id) || c.caratula || null,
+  }));
   estado.listas = listas;
   pintar();
   pintarAlmacenamiento();

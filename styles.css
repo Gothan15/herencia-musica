@@ -59,7 +59,11 @@
   color-scheme: dark;
 }
 
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+* {
+  box-sizing: border-box; -webkit-tap-highlight-color: transparent;
+  /* Sin zoom al hacer doble tap: la app se toca como una nativa */
+  touch-action: manipulation;
+}
 html { scroll-behavior: smooth; }
 body {
   margin: 0;
@@ -232,3 +236,50 @@ input[type="search"]:focus, select:focus { border-color: var(--dorado); }
   max-width: 90vw; text-align: center;
 }
 .toast[hidden] { display: none; }
+
+/* ─── Animaciones smooth (180-460 ms, nunca bloquean el toque) ─── */
+@keyframes entrar-fila {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes subir {
+  from { opacity: 0; transform: translateY(46px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes aparecer {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes cambio-caratula {
+  from { opacity: 0.25; transform: scale(0.965); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes latido-dorado {
+  0% { box-shadow: 0 0 0 0 rgba(192, 154, 59, 0.45); }
+  70% { box-shadow: 0 0 0 14px rgba(192, 154, 59, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(192, 154, 59, 0); }
+}
+.fila, .tarjeta-lista {
+  animation: entrar-fila 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+.membrete, .herramientas, .vistas { animation: aparecer 460ms ease both; }
+.barra { animation: subir 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.reproductor { animation: subir 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.velo { animation: aparecer 220ms ease both; }
+.hoja { animation: subir 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.toast { animation: subir 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.grande-caratula.cambio { animation: cambio-caratula 460ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.boton-redondo, .boton-icono, .icono-btn, .pill {
+  transition: transform 160ms ease, background 180ms ease, color 180ms ease,
+    border-color 180ms ease, box-shadow 180ms ease;
+}
+.boton-redondo:active, .boton-icono:active, .icono-btn:active, .pill:active {
+  transform: scale(0.92);
+}
+.icono-btn.favorito svg { animation: cambio-caratula 320ms ease both; }
+body.sonando .boton-redondo.enorme { animation: latido-dorado 2.4s ease-out infinite; }
+.barra-progreso span { transition: width 240ms linear; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
