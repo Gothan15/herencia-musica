@@ -374,3 +374,24 @@ body.sonando .disco { animation-play-state: running; }
 }
 .letra-lineas::-webkit-scrollbar { display: none; }
 .reproductor h2 { font-size: clamp(1.35rem, 6vw, 1.7rem); }
+
+/* Reproductor a pantalla completa de verdad: sin renglón blanco abajo */
+html:has(.reproductor:not([hidden])) body { background: #171410; }
+.reproductor { height: 100dvh; min-height: 100dvh; }
+.reproductor .letra { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.reproductor .letra[hidden] { display: none; }
+.reproductor .letra-lineas { flex: 1; max-height: none; min-height: 0; padding: 18px 2px 28px; }
+.letra-linea { font-size: 1.16rem; line-height: 1.45; padding: 7px 0; opacity: 0.72; }
+.letra-linea.activa { opacity: 1; }
+.letra-lineas .letra-linea:has(~ .activa) { opacity: 0.36; }
+/* Sin letra: cartel centrado que llena la pantalla */
+.reproductor:not(.con-letra) .rep-fila {
+  flex: 1; flex-direction: column; justify-content: center;
+  text-align: center; gap: 22px; margin: 0 auto;
+}
+.reproductor:not(.con-letra) .grande-caratula {
+  width: min(68vw, 280px); height: min(68vw, 280px);
+  box-shadow: 8px 8px 0 var(--dorado);
+}
+.reproductor:not(.con-letra) .rep-textos { justify-items: center; }
+.reproductor:not(.con-letra) h2 { font-size: clamp(1.6rem, 7vw, 2.1rem); }
