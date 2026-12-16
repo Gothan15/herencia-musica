@@ -19,16 +19,8 @@ const ICONOS = {
   puntos: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
 };
 
-// Carátula por defecto: carbón con la inicial dorada, como la marca.
-const CARATULA_DEFECTO =
-  "data:image/svg+xml," +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">' +
-      '<rect width="400" height="400" fill="#252629"/>' +
-      '<rect x="14" y="14" width="372" height="372" fill="none" stroke="#C09A3B" stroke-width="3"/>' +
-      '<text x="200" y="258" font-family="Georgia,serif" font-size="190" font-weight="700" fill="#C09A3B" text-anchor="middle">H</text>' +
-      "</svg>"
-  );
+// Carátula por defecto: el propio icono de la PWA.
+const CARATULA_DEFECTO = "icons/icon-512.png";
 
 // ─── Estado ───
 const estado = {
@@ -336,7 +328,7 @@ function pintar() {
       abrir.onclick = () => { estado.listaAbierta = lista.id; pintar(); };
       const sonar = document.createElement("button");
       sonar.className = "boton-redondo";
-      sonar.innerHTML = ICONOS.play;
+      sonar.innerHTML = '<span class="disco" aria-hidden="true"></span>' + ICONOS.play;
       sonar.setAttribute("aria-label", "Reproducir la lista " + lista.nombre);
       sonar.onclick = () => {
         const ids = lista.ids.filter((id) => estado.canciones.some((c) => c.id === id));
@@ -710,8 +702,9 @@ function pintarReproductor(cancion) {
 function pintarBotonesPlay() {
   document.body.classList.toggle("sonando", !audio.paused);
   const icono = audio.paused ? ICONOS.play : ICONOS.pausa;
-  $("barra-play").innerHTML = icono;
-  $("btn-play").innerHTML = icono;
+  // El botón es un disco: gira mientras suena, se detiene en pausa.
+  $("barra-play").innerHTML = '<span class="disco" aria-hidden="true"></span>' + icono;
+  $("btn-play").innerHTML = '<span class="disco" aria-hidden="true"></span>' + icono;
   if ("mediaSession" in navigator) {
     navigator.mediaSession.playbackState = audio.paused ? "paused" : "playing";
   }

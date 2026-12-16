@@ -278,7 +278,7 @@ input[type="search"]:focus, select:focus { border-color: var(--dorado); }
   transform: scale(0.92);
 }
 .icono-btn.favorito svg { animation: cambio-caratula 320ms ease both; }
-body.sonando .boton-redondo.enorme { animation: latido-dorado 2.4s ease-out infinite; }
+body.sonando .disco { animation-play-state: running; }
 .barra-progreso span { transition: width 240ms linear; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -306,3 +306,28 @@ body.sonando .boton-redondo.enorme { animation: latido-dorado 2.4s ease-out infi
 
 /* Capa siguiendo al dedo en el gesto de atrás */
 .arrastrando { transition: none !important; will-change: transform, opacity; }
+
+/* Icono de la PWA dentro de la app y botón-disco giratorio */
+.marca-icono {
+  width: 52px; height: 52px; border-radius: var(--radio);
+  border: 1px solid var(--dorado); object-fit: cover; flex: none;
+}
+.boton-redondo { position: relative; overflow: hidden; isolation: isolate; }
+.boton-redondo svg { position: relative; z-index: 1; color: #252629; }
+.disco {
+  position: absolute; inset: 0; border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 62%, rgba(192,154,59,0.55) 63% 65%, transparent 66%),
+    repeating-radial-gradient(circle, #17171a 0 2px, #2a2a2e 2px 4px);
+  animation: girar-disco 3.6s linear infinite;
+  animation-play-state: paused;
+}
+.disco::before {
+  content: ""; position: absolute; inset: 27%; border-radius: 50%;
+  background: radial-gradient(circle, #252629 0 18%, #c09a3b 19% 72%, #a8822f 100%);
+}
+.disco::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 210deg, transparent 0deg, rgba(255,255,255,0.16) 24deg, transparent 60deg, transparent 180deg, rgba(255,255,255,0.10) 205deg, transparent 245deg);
+}
+@keyframes girar-disco { to { transform: rotate(360deg); } }
