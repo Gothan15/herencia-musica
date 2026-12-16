@@ -410,7 +410,7 @@ function pintar() {
       abrir.onclick = () => { estado.listaAbierta = lista.id; pintar(); };
       const sonar = document.createElement("button");
       sonar.className = "boton-redondo";
-      sonar.innerHTML = '<span class="h-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' + ICONOS.play;
+      sonar.innerHTML = '<span class="h-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
       sonar.setAttribute("aria-label", "Reproducir la lista " + lista.nombre);
       sonar.onclick = () => {
         const ids = lista.ids.filter((id) => estado.canciones.some((c) => c.id === id));
@@ -809,10 +809,11 @@ function pintarReproductor(cancion) {
 }
 function pintarBotonesPlay() {
   document.body.classList.toggle("sonando", !audio.paused);
-  const icono = audio.paused ? ICONOS.play : ICONOS.pausa;
-  // El botón es la H ecualizador: las barras bailan mientras suena.
-  $("barra-play").innerHTML = '<span class="h-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' + icono;
-  $("btn-play").innerHTML = '<span class="h-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' + icono;
+  // Sin triángulo ni pausa dibujados: las barras forman la acción.
+  // En pausa dibujan el triángulo de play; sonando bailan como ecualizador.
+  const barras = '<span class="h-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
+  $("barra-play").innerHTML = barras;
+  $("btn-play").innerHTML = barras;
   if ("mediaSession" in navigator) {
     navigator.mediaSession.playbackState = audio.paused ? "paused" : "playing";
   }
