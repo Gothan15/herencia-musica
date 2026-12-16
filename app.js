@@ -38,6 +38,7 @@ const estado = {
   archivos: new Map(),  // id -> Blob de audio, listo para sonar al instante
   tipos: new Map(),     // id -> tipo MIME detectado por la cabecera del archivo
   desbloqueado: false,  // el <audio> ya sonó una vez dentro de un gesto
+  letra: { abierta: false, id: null, lineas: [], indice: -1, scrollManualHasta: 0 },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -46,7 +47,7 @@ const audio = $("audio");
 // ─── IndexedDB: metadatos, archivos y listas por separado ───
 function abrirBD() {
   return new Promise((resolver, rechazar) => {
-    const peticion = indexedDB.open("herencia-musica", 3);
+    const peticion = indexedDB.open("herencia-musica", 4);
     peticion.onupgradeneeded = (evento) => {
       const bd = peticion.result;
       if (evento.oldVersion < 1) {
@@ -58,6 +59,9 @@ function abrirBD() {
       }
       if (evento.oldVersion < 3) {
         bd.createObjectStore("caratulas", { keyPath: "id" });
+      }
+      if (evento.oldVersion < 4) {
+        bd.createObjectStore("letras", { keyPath: "id" });
       }
       if (evento.oldVersion === 1) {
         // Migración v1: archivo y carátula salen del registro de la
@@ -476,6 +480,14 @@ function abrirHojaCancion(cancion) {
       texto: "Buscar carátula (iTunes / YouTube)",
       hacer: () => abrirHojaCaratula(cancion),
     },
+    {
+      texto: "Letra sincronizada",
+      hacer: async () => {
+        if (estado.actualId !== cancion.id) await reproducirCola([cancion.id], 0);
+        $("reproductor").hidden = false;
+        if (!estado.letra.abierta) alternarLetra();
+      },
+    },
   ];
   for (const lista of estado.listas) {
     acciones.push({
@@ -510,6 +522,7 @@ function abrirHojaCancion(cancion) {
       await bdBorrar("canciones", cancion.id);
       await bdBorrar("archivos", cancion.id);
       await bdBorrar("caratulas", cancion.id);
+      await bdBorrar("letras", cancion.id);
       estado.urlsCaratulas.delete(cancion.id);
       estado.archivos.delete(cancion.id);
       estado.tipos.delete(cancion.id);
@@ -687,6 +700,7 @@ function pintarReproductor(cancion) {
     caratulaRep.classList.add("cambio");
   }
   $("rep-total").textContent = formatearTiempo(c.duracion || audio.duration);
+  if (estado.letra.abierta && estado.letra.id !== c.id) cargarLetra(c);
   pintarBotonesPlay();
   pintarModo();
   // Pantalla de bloqueo: título, artista, carátula y controles.
@@ -873,6 +887,7 @@ audio.addEventListener("timeupdate", () => {
   if (!arrastrando) deslizador.value = Math.round(fraccion * 1000);
   $("rep-actual").textContent = formatearTiempo(audio.currentTime);
   if (duracion) $("rep-total").textContent = formatearTiempo(duracion);
+  sincronizarLetra();
 });
 audio.addEventListener("play", pintarBotonesPlay);
 document.addEventListener("pointerdown", () => {
@@ -1189,6 +1204,187 @@ async function buscarCaratulasFaltantes() {
   toast(puestas + " carátulas puestas" +
     (dudosas ? "; " + dudosas + " sin coincidencia segura (menú de cada canción → Buscar carátula)." : "."));
 }
+
+
+// ─── Letra sincronizada: LRCLIB, guardada en el teléfono ───
+// LRCLIB es una base de letras abierta: sin cuenta, sin clave y con
+// permiso para webs como esta. Devuelve la letra con marcas de tiempo
+// (formato LRC) y la plana; la que se consiga queda en IndexedDB y
+// funciona sin conexión, igual que las carátulas.
+function datosBusquedaLetra(cancion) {
+  let titulo = cancion.titulo
+    .replace(/\((official|audio|video|lyrics?|remaster(ed)?|hd|4k)[^)]*\)/gi, " ")
+    .replace(/\[[^\]]*\]/g, " ")
+    .replace(/\s+/g, " ").trim();
+  let artista = cancion.artista;
+  // Descargas de YouTube: «Artista - Título» metido en el título.
+  if ((!artista || artista === "Artista desconocido") && titulo.includes(" - ")) {
+    const partes = titulo.split(" - ");
+    artista = partes.shift().trim();
+    titulo = partes.join(" - ").trim();
+  }
+  return { titulo, artista: artista === "Artista desconocido" ? "" : artista };
+}
+async function pedirLRCLIB(ruta) {
+  const respuesta = await fetch("https://lrclib.net/api/" + ruta);
+  if (respuesta.status === 404) return null;
+  if (!respuesta.ok) throw new Error("LRCLIB " + respuesta.status);
+  return respuesta.json();
+}
+async function buscarLetraLRCLIB(cancion) {
+  const { titulo, artista } = datosBusquedaLetra(cancion);
+  if (artista && titulo) {
+    const exacta = await pedirLRCLIB("get?" + new URLSearchParams({
+      artist_name: artista, track_name: titulo,
+      ...(cancion.duracion ? { duration: Math.round(cancion.duracion) } : {}),
+    }));
+    if (exacta && (exacta.syncedLyrics || exacta.plainLyrics)) return exacta;
+  }
+  const candidatas = await pedirLRCLIB("search?" + new URLSearchParams({
+    track_name: titulo, ...(artista ? { artist_name: artista } : {}),
+  })) || [];
+  return mejorCandidataLetra(cancion, candidatas);
+}
+function mejorCandidataLetra(cancion, candidatas) {
+  let mejor = null, mejoresPuntos = 49; // por debajo de 50 no se fía
+  for (const c of candidatas) {
+    if (!c.syncedLyrics && !c.plainLyrics) continue;
+    let puntos = puntosCoincidencia(cancion, c.trackName, c.artistName, c.duration);
+    if (c.syncedLyrics) puntos += 10; // la sincronizada vale más
+    if (puntos > mejoresPuntos) { mejoresPuntos = puntos; mejor = c; }
+  }
+  return mejor;
+}
+function parsearLRC(texto) {
+  const lineas = [];
+  for (const cruda of (texto || "").split("\n")) {
+    const marcas = [...cruda.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
+    if (!marcas.length) continue;
+    const contenido = cruda.replace(/\[\d+:\d+(?:\.\d+)?\]/g, "").trim();
+    for (const m of marcas) {
+      lineas.push({ t: Number(m[1]) * 60 + Number(m[2]), texto: contenido || "♪" });
+    }
+  }
+  return lineas.sort((x, y) => x.t - y.t);
+}
+function pintarLetra(registro) {
+  const caja = $("letra-lineas");
+  caja.innerHTML = "";
+  estado.letra.lineas = [];
+  estado.letra.indice = -1;
+  if (!registro) {
+    $("letra-fuente").textContent = "Letra · sin resultado";
+    caja.innerHTML = '<p class="letra-estado">No apareció en LRCLIB. Prueba «Otra versión» para buscarla a mano: a veces el título trae el artista pegado o es un remix.</p>';
+    return;
+  }
+  $("letra-fuente").textContent =
+    "Letra · " + (registro.sincronizada ? "sincronizada" : "plana") + " · LRCLIB";
+  if (registro.sincronizada) {
+    estado.letra.lineas = parsearLRC(registro.sincronizada);
+    for (const linea of estado.letra.lineas) {
+      const p = document.createElement("p");
+      p.className = "letra-linea";
+      p.textContent = linea.texto;
+      p.onclick = () => {
+        audio.currentTime = linea.t;
+        if (audio.paused) audio.play().catch(() => {});
+      };
+      caja.appendChild(p);
+    }
+    sincronizarLetra(true);
+  } else {
+    const p = document.createElement("p");
+    p.className = "letra-plana";
+    p.textContent = registro.plana || "";
+    caja.appendChild(p);
+  }
+}
+async function guardarYAplicarLetra(cancion, resultado) {
+  const registro = {
+    id: cancion.id,
+    sincronizada: resultado.syncedLyrics || null,
+    plana: resultado.plainLyrics || null,
+    tituloFuente: resultado.trackName || "",
+    artistaFuente: resultado.artistName || "",
+  };
+  await bdGuardar("letras", registro);
+  if (estado.actualId === cancion.id) pintarLetra(registro);
+  return registro;
+}
+async function cargarLetra(cancion) {
+  estado.letra.id = cancion.id;
+  const guardada = await bdUna("letras", cancion.id).catch(() => null);
+  if (guardada) { pintarLetra(guardada); return; }
+  $("letra-fuente").textContent = "Letra · buscando…";
+  $("letra-lineas").innerHTML = '<p class="letra-estado">Buscando en LRCLIB…</p>';
+  try {
+    const resultado = await buscarLetraLRCLIB(cancion);
+    if (estado.letra.id !== cancion.id) return; // cambió de canción
+    if (resultado) await guardarYAplicarLetra(cancion, resultado);
+    else pintarLetra(null);
+  } catch {
+    if (estado.letra.id !== cancion.id) return;
+    $("letra-fuente").textContent = "Letra · sin conexión";
+    $("letra-lineas").innerHTML = '<p class="letra-estado">No se pudo consultar LRCLIB. Con conexión, cierra y abre la letra para reintentar.</p>';
+  }
+}
+function alternarLetra() {
+  estado.letra.abierta = !estado.letra.abierta;
+  $("letra").hidden = !estado.letra.abierta;
+  $("btn-letra").classList.toggle("pill-solida", estado.letra.abierta);
+  const cancion = cancionActual();
+  if (estado.letra.abierta && cancion && estado.letra.id !== cancion.id) {
+    cargarLetra(cancion);
+  } else if (estado.letra.abierta) {
+    sincronizarLetra(true);
+  }
+}
+// Otra versión: candidatas de LRCLIB para elegir a mano, como carátulas.
+async function abrirHojaLetra() {
+  const cancion = cancionActual();
+  if (!cancion) return;
+  const { titulo, artista } = datosBusquedaLetra(cancion);
+  const consulta = prompt("Buscar letra de…", (artista ? artista + " - " : "") + titulo);
+  if (!consulta || !consulta.trim()) return;
+  toast("Buscando versiones en LRCLIB…");
+  let candidatas = [];
+  try {
+    candidatas = await pedirLRCLIB("search?q=" + encodeURIComponent(consulta.trim())) || [];
+  } catch { toast("No se pudo consultar LRCLIB."); return; }
+  candidatas = candidatas.filter((c) => c.syncedLyrics || c.plainLyrics).slice(0, 8);
+  if (!candidatas.length) { toast("LRCLIB no tiene esa letra."); return; }
+  abrirHoja("Versiones de la letra", candidatas.map((c) => ({
+    texto: c.trackName + " — " + c.artistName + " · " +
+      formatearTiempo(c.duration) + (c.syncedLyrics ? " · sincronizada" : " · plana"),
+    hacer: async () => {
+      estado.letra.id = cancion.id;
+      await guardarYAplicarLetra(cancion, c);
+      toast("Letra guardada en el teléfono.");
+    },
+  })));
+}
+function sincronizarLetra(forzar) {
+  const { lineas } = estado.letra;
+  if (!estado.letra.abierta || !lineas.length || $("reproductor").hidden) return;
+  const ahora = audio.currentTime + 0.15;
+  let indice = -1;
+  for (let i = 0; i < lineas.length; i++) {
+    if (lineas[i].t <= ahora) indice = i; else break;
+  }
+  if (indice === estado.letra.indice && !forzar) return;
+  estado.letra.indice = indice;
+  const caja = $("letra-lineas");
+  [...caja.children].forEach((el, i) => el.classList.toggle("activa", i === indice));
+  // Si Gothan está leyendo con el dedo, no pelearle el scroll.
+  if (indice >= 0 && Date.now() > estado.letra.scrollManualHasta) {
+    caja.children[indice]?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+}
+$("btn-letra").onclick = alternarLetra;
+$("btn-letra-otra").onclick = abrirHojaLetra;
+$("letra-lineas").addEventListener("touchmove", () => {
+  estado.letra.scrollManualHasta = Date.now() + 4000;
+}, { passive: true });
 
 // ─── Gesto de atrás: deslizar desde el borde izquierdo ───
 // Como en iOS: la capa de arriba sigue al dedo y, si el deslizamiento
