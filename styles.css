@@ -501,6 +501,9 @@ svg.trazo {
 svg.trazo path { stroke-dasharray: 60; transition: stroke-dashoffset 700ms ease; }
 button:active svg.trazo path { stroke-dashoffset: 60; }
 body.sonando .activo svg.giro { animation: girar-trazo 5s linear infinite; }
-body.sonando .activo svg.cruce { animation: cruzar-trazo 2.4s ease-in-out infinite; }
+body.sonando .activo svg.cruce path { animation: cruzar-trazo 2.6s ease-in-out infinite; }
 @keyframes girar-trazo { to { transform: rotate(360deg); } }
-@keyframes cruzar-trazo { 50% { transform: scaleY(-1); } }
+@keyframes cruzar-trazo {
+  0%, 100% { stroke-dashoffset: 0; }
+  50% { stroke-dashoffset: 34; }
+}
