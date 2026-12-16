@@ -8,7 +8,7 @@
   <meta name="description" content="Reproductor de música local con la estética Herencia de USB Monitor: blanco roto, negro carbón y dorado.">
   <!-- Instalable como PWA -->
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#F0F3F6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#F7F5F0" media="(prefers-color-scheme: light)">
   <!-- iOS: pantalla completa al añadir a pantalla de inicio -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -28,7 +28,7 @@
   <header class="membrete">
     <div class="marca">
       <div>
-        <p class="versalitas dorado">Biblioteca local</p>
+        <p class="subtitulo">Tu música, en tu teléfono</p>
         <h1>¿Suena<span class="interrogacion">?</span></h1>
       </div>
     </div>
@@ -38,11 +38,9 @@
     <!-- Buscador y orden -->
     <section class="herramientas">
       <label class="buscador">
-        <span class="versalitas">Buscar</span>
-        <input id="busqueda" type="search" placeholder="Título, artista o álbum" autocomplete="off">
+        <input id="busqueda" type="search" placeholder="Buscar una canción…" autocomplete="off" aria-label="Buscar">
       </label>
       <label class="orden">
-        <span class="versalitas">Orden</span>
         <select id="orden">
           <option value="recientes">Recientes</option>
           <option value="titulo">Título</option>
@@ -62,14 +60,14 @@
       <input id="selector-archivos" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" multiple hidden>
     </nav>
 
-    <p id="resumen" class="resumen versalitas" aria-live="polite"></p>
+    <p id="resumen" class="resumen" aria-live="polite"></p>
 
     <!-- Lista de canciones o de listas, según la vista -->
     <section id="contenido"></section>
 
     <!-- Estado vacío -->
     <section id="vacio" class="vacio" hidden>
-      <p class="versalitas dorado">Sin canciones todavía</p>
+      
       <h2>Tu música, en el teléfono</h2>
       <p>Importa tus MP3 o M4A una vez y quedan guardados dentro de la app para oírlos sin conexión. En el iPhone se eligen desde Archivos.</p>
       <button id="btn-importar-vacio" class="pill pill-solida grande" type="button">Importar canciones</button>
@@ -77,7 +75,7 @@
     </section>
 
     <footer class="pie">
-      <p id="almacenamiento" class="versalitas"></p>
+      <p id="almacenamiento"></p>
       <p class="versalitas">Herencia · Música</p>
     </footer>
   </main>
