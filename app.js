@@ -274,6 +274,22 @@ function leerDuracion(archivo) {
 }
 
 // ─── Importar canciones desde Archivos ───
+// ─── Parser de títulos: fuera coletillas de descarga ───
+function limpiarTitulo(titulo) {
+  let t = String(titulo || "");
+  // Segmentos entre paréntesis/corchetes que son coletilla, no parte del tema:
+  // (Official Music Video), (128kbit_AAC), [HD], (Lyrics), (Remastered 2011)…
+  t = t.replace(/[([][^)\]]*(official|oficial|music\s*video|lyric|audio|video|visualizer|remaster|kbit|kbps|aac|mp3|flac|hd|4k|8k)[^)\]]*[)\]]/gi, " ");
+  // Coletillas sueltas al final, con o sin separador.
+  t = t.replace(/\s*[-|]?\s*(official\s+)?(lyric\s+video|music\s+video|video\s+oficial|audio\s+oficial|official\s+audio|official\s+video|lyrics?|audio|video|visualizer|hd|4k)\s*$/i, "");
+  t = t.replace(/^topic\s*-\s*/i, "");
+  // Guiones bajos de nombre de archivo y espacios de sobra.
+  t = t.replace(/_+/g, " ").replace(/\s+/g, " ").replace(/\s*[-|]\s*$/, "").trim();
+  return t || String(titulo || "").trim();
+}
+function limpiarArtista(artista) {
+  return String(artista || "").replace(/\s*-\s*topic$/i, "").replace(/_+/g, " ").replace(/\s+/g, " ").trim();
+}
 async function importar(archivos) {
   const audios = [...archivos].filter(
     (a) => a.type.startsWith("audio/") || /\.(mp3|m4a|aac|wav|flac|ogg|opus)$/i.test(a.name)
@@ -295,8 +311,8 @@ async function importar(archivos) {
     const partes = sinExtension.split(/\s+-\s+/);
     const cancion = {
       id: nuevoId(),
-      titulo: meta.titulo || (partes.length > 1 ? partes.slice(1).join(" - ") : sinExtension),
-      artista: meta.artista || (partes.length > 1 ? partes[0] : "Artista desconocido"),
+      titulo: limpiarTitulo(meta.titulo || (partes.length > 1 ? partes.slice(1).join(" - ") : sinExtension)),
+      artista: limpiarArtista(meta.artista || (partes.length > 1 ? partes[0] : "Artista desconocido")),
       album: meta.album || "",
       caratula: meta.caratula || null,
       duracion: await leerDuracion(archivo),
@@ -820,8 +836,17 @@ async function cargar() {
   const caratulas = new Map(caratulasBD.map((a) => [a.id, a.caratula]));
   estado.canciones = canciones.map((c) => ({
     ...c,
+    titulo: limpiarTitulo(c.titulo),
+    artista: limpiarArtista(c.artista),
     caratula: caratulas.get(c.id) || c.caratula || null,
   }));
+  for (const c of estado.canciones) {
+    const original = canciones.find((o) => o.id === c.id);
+    if (original && (original.titulo !== c.titulo || original.artista !== c.artista)) {
+      const { caratula, ...meta } = c;
+      bdGuardar("canciones", meta).catch(() => {});
+    }
+  }
   estado.listas = listas;
   estado.tipos = new Map(await Promise.all(
     [...estado.archivos].map(async ([id, archivo]) => [id, await detectarTipo(archivo)])
@@ -1172,17 +1197,8 @@ async function buscarCaratulasFaltantes() {
 // (formato LRC) y la plana; la que se consiga queda en IndexedDB y
 // funciona sin conexión, igual que las carátulas.
 function datosBusquedaLetra(cancion) {
-  let titulo = cancion.titulo
-    .replace(/\((official|audio|video|lyrics?|remaster(ed)?|hd|4k)[^)]*\)/gi, " ")
-    .replace(/\[[^\]]*\]/g, " ")
-    .replace(/\s+/g, " ").trim();
-  // Coletillas de YouTube sin paréntesis: «Official Lyric Video» y kin.
-  titulo = titulo.replace(
-    /\s*[-|]?\s*(official\s+)?(lyric\s+video|music\s+video|video\s+oficial|audio\s+oficial|official\s+audio|official\s+video|lyrics?|audio|video|hd|4k)\s*$/i,
-    "").trim();
-  // Canales «Topic» de YouTube: el prefijo rompe la búsqueda en LRCLIB.
-  titulo = titulo.replace(/^topic\s*-\s*/i, "").trim();
-  let artista = (cancion.artista || "").replace(/\s*-\s*topic$/i, "").trim();
+  let titulo = limpiarTitulo(cancion.titulo).replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+  let artista = limpiarArtista(cancion.artista);
   // Descargas de YouTube: «Artista - Título» metido en el título.
   if ((!artista || artista === "Artista desconocido") && titulo.includes(" - ")) {
     const partes = titulo.split(" - ");
