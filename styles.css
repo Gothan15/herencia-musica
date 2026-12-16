@@ -395,3 +395,17 @@ html:has(.reproductor:not([hidden])) body { background: #171410; }
 }
 .reproductor:not(.con-letra) .rep-textos { justify-items: center; }
 .reproductor:not(.con-letra) h2 { font-size: clamp(1.6rem, 7vw, 2.1rem); }
+
+/* Todos los botones como Cerrar: texto con raya, sin óvalo */
+.pill {
+  background: none; border: 0; border-radius: 0; box-shadow: none;
+  padding: 6px 3px 8px; color: var(--texto); font-weight: 800;
+  border-bottom: 3px solid transparent;
+}
+.pill:active { transform: translateY(1px); }
+.pill.vista { color: var(--texto-suave); }
+.pill.vista.activa { background: none; color: var(--texto); border-bottom-color: var(--dorado); }
+.pill-solida { background: none; color: var(--texto); box-shadow: none; border-bottom-color: var(--dorado); }
+#btn-importar { color: var(--dorado-texto); border-bottom-color: var(--dorado); }
+.pill.grande { padding: 8px 4px 10px; }
+.pill-mini { padding: 4px 2px 6px; }
