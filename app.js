@@ -1311,6 +1311,7 @@ async function cargarLetra(cancion) {
 function alternarLetra() {
   estado.letra.abierta = !estado.letra.abierta;
   $("letra").hidden = !estado.letra.abierta;
+  $("reproductor").classList.toggle("con-letra", estado.letra.abierta);
   $("btn-letra").classList.toggle("pill-solida", estado.letra.abierta);
   const cancion = cancionActual();
   if (estado.letra.abierta && cancion &&
