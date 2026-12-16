@@ -2,7 +2,7 @@
 // Cachea la carcasa de la app para abrir sin conexión; las canciones
 // no pasan por aquí, viven en IndexedDB dentro del teléfono.
 
-const CACHE = "herencia-musica-v14";
+const CACHE = "herencia-musica-v15";
 const CARCASA = [
   "./",
   "./index.html",
@@ -49,7 +49,7 @@ self.addEventListener("fetch", (evento) => {
   if (url.origin !== self.location.origin) return;
   // La app: red primero para recibir actualizaciones, caché de respaldo.
   evento.respondWith(
-    fetch(evento.request)
+    fetch(evento.request, { cache: "no-store" })
       .then((respuesta) => {
         const copia = respuesta.clone();
         caches.open(CACHE).then((cache) => cache.put(evento.request, copia));

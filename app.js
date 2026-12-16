@@ -1452,6 +1452,12 @@ cargar().then(restaurarSesion).then(pintar);
 // Service worker: la app abre sin conexión tras la primera visita.
 if ("serviceWorker" in navigator) {
   addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.register("sw.js").then((registro) => registro.update()).catch(() => {});
+  let recargando = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (recargando) return;
+    recargando = true;
+    location.reload();
+  });
   });
 }
