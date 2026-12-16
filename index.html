@@ -101,17 +101,29 @@
     <div class="barra-progreso"><span id="barra-progreso-relleno"></span></div>
   </section>
 
-  <!-- Reproductor a pantalla completa -->
+  <!-- Reproductor a pantalla completa: variante Tinta, siempre oscuro -->
   <section id="reproductor" class="reproductor" hidden aria-label="Reproductor">
-    <button id="btn-cerrar-reproductor" class="pill pill-borde cerrar" type="button">Cerrar</button>
-    <img id="rep-caratula" class="caratula grande-caratula" alt="Carátula">
-    <p class="versalitas dorado" id="rep-album"></p>
-    <h2 id="rep-titulo"></h2>
-    <p id="rep-artista" class="rep-artista"></p>
-
+    <div class="rep-cabecera">
+      <button id="btn-cerrar-reproductor" class="pill pill-borde cerrar" type="button">Cerrar</button>
+      <p class="versalitas dorado">Ahora suena</p>
+    </div>
+    <div class="rep-fila">
+      <img id="rep-caratula" class="caratula grande-caratula" alt="Carátula">
+      <div class="rep-textos">
+        <p class="versalitas dorado" id="rep-artista"></p>
+        <h2 id="rep-titulo"></h2>
+        <p class="rep-album" id="rep-album"></p>
+      </div>
+    </div>
+    <section id="letra" class="letra" hidden aria-label="Letra de la canción">
+      <div class="letra-cabecera">
+        <p class="versalitas dorado" id="letra-fuente">Letra</p>
+        <button id="btn-letra-otra" class="pill pill-borde pill-mini" type="button">Otra versión</button>
+      </div>
+      <div id="letra-lineas" class="letra-lineas"></div>
+    </section>
     <input id="rep-progreso" type="range" min="0" max="1000" value="0" aria-label="Progreso">
     <div class="tiempos mono"><span id="rep-actual">0:00</span><span id="rep-total">0:00</span></div>
-
     <div class="controles">
       <button id="btn-aleatorio" class="boton-icono interruptor" type="button" aria-label="Aleatorio"><span data-icono="aleatorio"></span></button>
       <button id="btn-anterior" class="boton-icono grande-icono" type="button" aria-label="Anterior"><span data-icono="anterior"></span></button>
@@ -121,13 +133,6 @@
     </div>
     <p id="rep-modo" class="versalitas modo"></p>
     <button id="btn-letra" class="pill pill-borde" type="button">Letra</button>
-    <section id="letra" class="letra" hidden aria-label="Letra de la canción">
-      <div class="letra-cabecera">
-        <p class="versalitas dorado" id="letra-fuente">Letra</p>
-        <button id="btn-letra-otra" class="pill pill-borde pill-mini" type="button">Otra versión</button>
-      </div>
-      <div id="letra-lineas" class="letra-lineas"></div>
-    </section>
   </section>
 
   <!-- Hoja de acciones de una canción -->
