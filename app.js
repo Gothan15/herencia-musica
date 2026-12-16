@@ -541,6 +541,23 @@ function abrirHojaCancion(cancion) {
       hacer: () => alternarFavorito(cancion.id),
     },
     {
+      texto: "Editar nombre…",
+      hacer: async () => {
+        const titulo = prompt("Título de la canción:", cancion.titulo);
+        if (titulo === null) return;
+        const artista = prompt("Artista:", cancion.artista || "");
+        if (artista === null) return;
+        cancion.titulo = titulo.trim() || cancion.titulo;
+        cancion.artista = artista.trim() || "Artista desconocido";
+        cancion.editado = true;
+        await bdGuardar("canciones", cancion);
+        estado.urlsCaratulas.delete(cancion.id);
+        pintar();
+        if (estado.actualId === cancion.id) pintarReproductor(cancion);
+        toast("Nombre guardado.");
+      },
+    },
+    {
       texto: "Buscar carátula en YouTube",
       hacer: () => abrirHojaCaratula(cancion),
     },
@@ -848,8 +865,8 @@ async function cargar() {
   const caratulas = new Map(caratulasBD.map((a) => [a.id, a.caratula]));
   estado.canciones = canciones.map((c) => ({
     ...c,
-    titulo: limpiarTitulo(c.titulo),
-    artista: limpiarArtista(c.artista),
+    titulo: c.editado ? c.titulo : limpiarTitulo(c.titulo),
+    artista: c.editado ? c.artista : limpiarArtista(c.artista),
     ...(function () {
       const art = limpiarArtista(c.artista);
       const tit = limpiarTitulo(c.titulo);
