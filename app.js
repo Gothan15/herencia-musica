@@ -44,7 +44,8 @@ const estado = {
   urlActual: null,      // objectURL del audio en curso
   urlsCaratulas: new Map(),
   archivos: new Map(),  // id -> Blob de audio, listo para sonar al instante
-  urlsAudio: new Map(), // id -> objectURL ya creado
+  tipos: new Map(),     // id -> tipo MIME detectado por la cabecera del archivo
+  desbloqueado: false,  // el <audio> ya sonó una vez dentro de un gesto
 };
 
 const $ = (id) => document.getElementById(id);
@@ -517,7 +518,7 @@ function abrirHojaCancion(cancion) {
       await bdBorrar("caratulas", cancion.id);
       estado.urlsCaratulas.delete(cancion.id);
       estado.archivos.delete(cancion.id);
-      estado.urlsAudio.delete(cancion.id);
+      estado.tipos.delete(cancion.id);
       for (const lista of estado.listas) {
         if (lista.ids.includes(cancion.id)) {
           lista.ids = lista.ids.filter((id) => id !== cancion.id);
@@ -566,12 +567,28 @@ async function reproducirCola(ids, indice) {
   await reproducirEn(indice);
 }
 function urlAudio(id, archivo) {
-  if (!estado.urlsAudio.has(id)) {
-    estado.urlsAudio.set(id, URL.createObjectURL(archivo));
-  }
-  return estado.urlsAudio.get(id);
+  const tipo = estado.tipos.get(id) || archivo.type || "audio/mpeg";
+  const blob = archivo.type === tipo ? archivo : new Blob([archivo], { type: tipo });
+  return URL.createObjectURL(blob);
+}
+async function detectarTipo(archivo) {
+  try {
+    const b = new Uint8Array(await archivo.slice(0, 16).arrayBuffer());
+    const texto = String.fromCharCode(...b.slice(0, 12));
+    if (texto.slice(4, 8) === "ftyp") return "audio/mp4";
+    if (texto.startsWith("OggS")) return "audio/ogg";
+    if (texto.startsWith("fLaC")) return "audio/flac";
+    if (texto.startsWith("RIFF")) return "audio/wav";
+    if (texto.startsWith("ID3") || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) return "audio/mpeg";
+  } catch { /* se usa el tipo guardado */ }
+  return archivo.type || "audio/mpeg";
 }
 function sonar(id, archivo) {
+  if (!archivo || !archivo.size) {
+    toast("Ese archivo quedó vacío en la biblioteca: elimínalo y vuelve a importarlo.");
+    return;
+  }
+  if (estado.urlActual) URL.revokeObjectURL(estado.urlActual);
   estado.urlActual = urlAudio(id, archivo);
   audio.src = estado.urlActual;
   // Sesión de audio de reproducción: suena aunque el interruptor de
@@ -581,8 +598,8 @@ function sonar(id, archivo) {
   }
   // play() se llama en el acto, dentro del gesto del toque: si antes
   // se espera a IndexedDB, iOS lo rechaza y la canción no arranca.
-  audio.play().catch(() =>
-    toast("iOS frenó el arranque: toca el botón de reproducir de abajo.")
+  audio.play().then(() => { estado.desbloqueado = true; }).catch((error) =>
+    toast("No arrancó (" + error.name + "): toca el botón de reproducir de abajo.")
   );
   pintarReproductor(cancionActual());
   pintar();
@@ -761,6 +778,9 @@ async function cargar() {
     caratula: caratulas.get(c.id) || c.caratula || null,
   }));
   estado.listas = listas;
+  estado.tipos = new Map(await Promise.all(
+    [...estado.archivos].map(async ([id, archivo]) => [id, await detectarTipo(archivo)])
+  ));
   pintar();
   pintarAlmacenamiento();
 }
@@ -860,6 +880,21 @@ audio.addEventListener("timeupdate", () => {
   if (duracion) $("rep-total").textContent = formatearTiempo(duracion);
 });
 audio.addEventListener("play", pintarBotonesPlay);
+document.addEventListener("pointerdown", () => {
+  if (estado.desbloqueado || !audio.paused) return;
+  if (audio.src) {
+    audio.play().then(() => { estado.desbloqueado = true; audio.pause(); }).catch(() => {});
+    return;
+  }
+  const silencio = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+  audio.src = silencio;
+  audio.play().then(() => {
+    estado.desbloqueado = true;
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+  }).catch(() => {});
+}, { capture: true });
 audio.addEventListener("pause", () => { pintarBotonesPlay(); guardarSesion(); });
 audio.addEventListener("ended", () => siguiente(false));
 addEventListener("pagehide", guardarSesion);
@@ -922,12 +957,16 @@ function puntosCoincidencia(cancion, titulo, artista, duracion) {
   return puntos;
 }
 async function buscarITunes(cancion) {
+  const tituloLimpio = cancion.titulo
+    .replace(/\((official|audio|video|lyrics?|remaster(ed)?|hd|4k)[^)]*\)/gi, " ")
+    .replace(/\[[^\]]*\]/g, " ")
+    .replace(/\s+/g, " ").trim();
   const termino = encodeURIComponent(
-    ((cancion.artista !== "Artista desconocido" ? cancion.artista + " " : "") + cancion.titulo).trim()
+    ((cancion.artista !== "Artista desconocido" ? cancion.artista + " " : "") + tituloLimpio).trim()
   );
   const respuesta = await fetch(
     "https://itunes.apple.com/search?term=" + termino +
-    "&media=music&entity=song&limit=10"
+    "&media=music&entity=song&limit=10&country=US"
   );
   if (!respuesta.ok) throw new Error("iTunes no respondió");
   const datos = await respuesta.json();
@@ -1043,23 +1082,32 @@ async function abrirHojaCaratula(cancion) {
   caja.innerHTML = "";
   const estadoTexto = document.createElement("p");
   estadoTexto.className = "nota";
-  estadoTexto.textContent = "Buscando en iTunes…";
+  estadoTexto.textContent = "Buscando carátulas…";
   caja.appendChild(estadoTexto);
   $("velo").hidden = false;
   $("hoja").hidden = false;
-  let candidatas = [];
+  const hayClaveYT = Boolean(localStorage.getItem("herencia-youtube-key"));
+  let encontradas = 0;
+  if (hayClaveYT) {
+    try {
+      const deYT = (await buscarYouTube(cancion) || []).slice(0, 5);
+      for (const c of deYT) { caja.appendChild(filaCandidata(cancion, c)); encontradas++; }
+    } catch (error) { toast(error.message); }
+  }
   try {
-    candidatas = (await buscarITunes(cancion)).slice(0, 5);
-  } catch { /* se sigue con YouTube */ }
+    const deITunes = (await buscarITunes(cancion)).slice(0, 5);
+    for (const c of deITunes) { caja.appendChild(filaCandidata(cancion, c)); encontradas++; }
+  } catch { /* iTunes puede no responder desde su red; YouTube ya cubrió */ }
   estadoTexto.remove();
-  if (candidatas.length) {
-    for (const c of candidatas) caja.appendChild(filaCandidata(cancion, c));
-  } else {
+  if (!encontradas) {
     const nota = document.createElement("p");
     nota.className = "nota";
-    nota.textContent = "iTunes no encontró esta canción. Prueba con YouTube:";
+    nota.textContent = hayClaveYT
+      ? "Ni YouTube ni iTunes encontraron esta canción con ese nombre."
+      : "iTunes no encontró esta canción. Prueba con YouTube:";
     caja.appendChild(nota);
   }
+  if (hayClaveYT) return;
   const botonYT = document.createElement("button");
   botonYT.className = "hoja-accion";
   botonYT.textContent = "Buscar en YouTube";
@@ -1109,8 +1157,9 @@ async function abrirHojaCaratula(cancion) {
   };
   caja.appendChild(botonYT);
 }
-// Botón «Carátulas»: rellena en lote solo coincidencias seguras de
-// iTunes; las dudosas quedan para elegir a mano desde cada canción.
+// Botón «Carátulas»: rellena en lote solo coincidencias seguras,
+// YouTube primero si hay clave guardada e iTunes de respaldo; las
+// dudosas quedan para elegir a mano desde cada canción.
 async function buscarCaratulasFaltantes() {
   const sinCaratula = estado.canciones.filter((c) => !c.caratula);
   if (!sinCaratula.length) {
@@ -1119,21 +1168,31 @@ async function buscarCaratulasFaltantes() {
   }
   toast("Buscando carátulas para " + sinCaratula.length + " canciones…");
   let puestas = 0, dudosas = 0;
+  const hayClaveYT = Boolean(localStorage.getItem("herencia-youtube-key"));
   for (const cancion of sinCaratula) {
-    try {
-      const candidatas = await buscarITunes(cancion);
-      if (candidatas.length && candidatas[0].puntos >= 75) {
-        await aplicarCaratula(cancion, candidatas[0]);
-        puestas++;
-      } else {
-        dudosas++;
-      }
-    } catch {
-      dudosas++;
+    let puesta = false;
+    if (hayClaveYT) {
+      try {
+        const deYT = await buscarYouTube(cancion) || [];
+        if (deYT.length && deYT[0].puntos >= 55) {
+          await aplicarCaratula(cancion, deYT[0]);
+          puesta = true;
+        }
+      } catch { /* se prueba iTunes */ }
     }
+    if (!puesta) {
+      try {
+        const candidatas = await buscarITunes(cancion);
+        if (candidatas.length && candidatas[0].puntos >= 75) {
+          await aplicarCaratula(cancion, candidatas[0]);
+          puesta = true;
+        }
+      } catch { /* sin red o sin coincidencia */ }
+    }
+    if (puesta) puestas++; else dudosas++;
   }
   toast(puestas + " carátulas puestas" +
-    (dudosas ? "; " + dudosas + " sin coincidencia segura (menú de cada canción → Buscar carátula, con YouTube de respaldo)." : "."));
+    (dudosas ? "; " + dudosas + " sin coincidencia segura (menú de cada canción → Buscar carátula)." : "."));
 }
 
 // ─── Gesto de atrás: deslizar desde el borde izquierdo ───
