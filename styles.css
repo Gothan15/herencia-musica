@@ -1,22 +1,22 @@
 /* ═══════════════════════════════════════════════════════════════
    Herencia · Música — remodelada con el lenguaje de ¿Hay Luz?:
-   papel crema, tinta, ámbar de sol, Schibsted Grotesk en titulares
+   blanco roto original, tinta, ámbar de sol, Schibsted Grotesk en titulares
    enormes, Space Mono en versalitas, membrete de periódico, bordes
    duros y sombra sólida desplazada. Oscuro: la inversión tinta.
    ═══════════════════════════════════════════════════════════════ */
 
 :root {
-  --fondo: #F5EFE1;
-  --tarjeta: #FBF7EC;
-  --superficie-2: #EDE3CB;
+  --fondo: #F0F3F6;
+  --tarjeta: #FBFDFE;
+  --superficie-2: #E7EBEF;
   --texto: #1D1A15;
-  --texto-suave: #5D564A;
+  --texto-suave: #525962;
   --carbon: #1D1A15;
   --sobre-carbon: #F5EFE1;
   --dorado: #F2A007;
   --dorado-texto: #A96E04;
   --borde: #1D1A15;
-  --borde-suave: #CFC3A5;
+  --borde-suave: #CFD4DA;
   --peligro: #B3402A;
   --radio: 4px;
   --sombra-dura: 4px 4px 0 var(--texto);
@@ -83,10 +83,6 @@ h1, h2, h3 { font-weight: 900; letter-spacing: -0.02em; margin: 0; }
 
 /* ─── Membrete de periódico, como ¿Hay Luz? ─── */
 .membrete { max-width: 680px; margin: 0 auto; padding: 16px 16px 0; }
-.parte {
-  display: flex; justify-content: space-between; gap: 12px;
-  border-bottom: 1px solid var(--texto); padding-bottom: 6px;
-}
 .marca {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 14px;
   padding: 12px 0 12px; border-bottom: 3px solid var(--texto);
