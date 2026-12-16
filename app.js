@@ -12,7 +12,8 @@ const ICONOS = {
   pausa: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
   siguiente: '<svg class="trazo" viewBox="0 0 24 24"><path d="M18 5v14M5 5l9 7-9 7z"/></svg>',
   anterior: '<svg class="trazo" viewBox="0 0 24 24"><path d="M6 5v14M19 5L10 12l9 7z"/></svg>',
-  aleatorio: '<svg class="trazo cruce" viewBox="0 0 24 24"><path d="M3 6c6 0 12 12 18 12M3 18c6 0 12-12 18-12"/></svg>',
+  aleatorio: '<svg class="trazo cruce" viewBox="0 0 24 24"><path d="M3 6c6 0 12 12 18 12"/><path d="M3 18c6 0 12-12 18-12"/></svg>',
+  aleatorioNo: '<svg class="trazo" viewBox="0 0 24 24"><path d="M3 8c6-2 12-2 18 0"/><path d="M3 16c6 2 12 2 18 0"/></svg>',
   repetir: '<svg class="trazo giro" viewBox="0 0 24 24"><path d="M5 9a7 7 0 0 1 12-3l2 2M19 15a7 7 0 0 1-12 3l-2-2"/></svg>',
   repetirUna: '<svg class="trazo" viewBox="0 0 24 24"><path d="M5 9a7 7 0 0 1 12-3l2 2M19 15a7 7 0 0 1-12 3l-2-2"/><text x="12" y="15.5" text-anchor="middle" font-size="9" font-weight="800" fill="currentColor" stroke="none">1</text></svg>',
   corazon: '<svg viewBox="0 0 24 24"><path d="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.31C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z"/></svg>',
@@ -842,6 +843,7 @@ function pintarBotonesPlay() {
 }
 function pintarModo() {
   $("btn-aleatorio").classList.toggle("activo", estado.aleatorio);
+  $("btn-aleatorio").innerHTML = estado.aleatorio ? ICONOS.aleatorio : ICONOS.aleatorioNo;
   $("btn-repetir").classList.toggle("activo", estado.repetir !== "no");
   $("btn-repetir").innerHTML = estado.repetir === "una" ? ICONOS.repetirUna : ICONOS.repetir;
   const partes = [];
