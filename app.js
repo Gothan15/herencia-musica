@@ -399,7 +399,7 @@ function pintar() {
       abrir.onclick = () => { estado.listaAbierta = lista.id; pintar(); };
       const sonar = document.createElement("button");
       sonar.className = "boton-redondo";
-      sonar.innerHTML = '<span class="disco" aria-hidden="true"></span>' + ICONOS.play;
+      sonar.innerHTML = '<span class="h-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' + ICONOS.play;
       sonar.setAttribute("aria-label", "Reproducir la lista " + lista.nombre);
       sonar.onclick = () => {
         const ids = lista.ids.filter((id) => estado.canciones.some((c) => c.id === id));
@@ -539,6 +539,23 @@ function abrirHojaCancion(cancion) {
     {
       texto: cancion.favorito ? "Quitar de favoritos" : "Añadir a favoritos",
       hacer: () => alternarFavorito(cancion.id),
+    },
+    {
+      texto: "Editar nombre…",
+      hacer: async () => {
+        const titulo = prompt("Título de la canción:", cancion.titulo);
+        if (titulo === null) return;
+        const artista = prompt("Artista:", cancion.artista || "");
+        if (artista === null) return;
+        cancion.titulo = titulo.trim() || cancion.titulo;
+        cancion.artista = artista.trim() || "Artista desconocido";
+        cancion.editado = true;
+        await bdGuardar("canciones", cancion);
+        estado.urlsCaratulas.delete(cancion.id);
+        pintar();
+        if (estado.actualId === cancion.id) pintarReproductor(cancion);
+        toast("Nombre guardado.");
+      },
     },
     {
       texto: "Buscar carátula en YouTube",
@@ -782,9 +799,9 @@ function pintarReproductor(cancion) {
 function pintarBotonesPlay() {
   document.body.classList.toggle("sonando", !audio.paused);
   const icono = audio.paused ? ICONOS.play : ICONOS.pausa;
-  // El botón es un disco: gira mientras suena, se detiene en pausa.
-  $("barra-play").innerHTML = '<span class="disco" aria-hidden="true"></span>' + icono;
-  $("btn-play").innerHTML = '<span class="disco" aria-hidden="true"></span>' + icono;
+  // El botón es la H ecualizador: las barras bailan mientras suena.
+  $("barra-play").innerHTML = '<span class="h-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' + icono;
+  $("btn-play").innerHTML = '<span class="h-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' + icono;
   if ("mediaSession" in navigator) {
     navigator.mediaSession.playbackState = audio.paused ? "paused" : "playing";
   }
@@ -848,8 +865,8 @@ async function cargar() {
   const caratulas = new Map(caratulasBD.map((a) => [a.id, a.caratula]));
   estado.canciones = canciones.map((c) => ({
     ...c,
-    titulo: limpiarTitulo(c.titulo),
-    artista: limpiarArtista(c.artista),
+    titulo: c.editado ? c.titulo : limpiarTitulo(c.titulo),
+    artista: c.editado ? c.artista : limpiarArtista(c.artista),
     ...(function () {
       const art = limpiarArtista(c.artista);
       const tit = limpiarTitulo(c.titulo);

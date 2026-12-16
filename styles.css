@@ -437,3 +437,27 @@ input[type="range"] { transition: opacity 200ms ease; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Botón H ecualizador, como el icono */
+.boton-redondo {
+  border-radius: 16px; background: #1D1A15; border: 2px solid var(--dorado);
+  box-shadow: 4px 4px 0 var(--dorado); overflow: hidden;
+}
+.boton-redondo.enorme { border-radius: 20px; box-shadow: 5px 5px 0 var(--dorado); }
+.boton-redondo svg { color: #F5EFE1; filter: drop-shadow(0 2px 6px rgba(0,0,0,.7)); }
+.h-eq {
+  position: absolute; inset: 0; display: flex; align-items: center;
+  justify-content: center; gap: 4px;
+}
+.h-eq i {
+  width: 5px; border-radius: 3px; background: var(--dorado); display: block;
+  animation: bailar-eq 900ms ease-in-out infinite alternate;
+  animation-play-state: paused;
+}
+.h-eq i:nth-child(1) { height: 38%; }
+.h-eq i:nth-child(2) { height: 68%; animation-delay: .15s; }
+.h-eq i:nth-child(3) { height: 48%; animation-delay: .3s; }
+.h-eq i:nth-child(4) { height: 78%; animation-delay: .45s; }
+.h-eq i:nth-child(5) { height: 42%; animation-delay: .6s; }
+body.sonando .h-eq i { animation-play-state: running; }
+@keyframes bailar-eq { from { transform: scaleY(.45); } to { transform: scaleY(1); } }
