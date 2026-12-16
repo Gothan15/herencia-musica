@@ -3,7 +3,7 @@
 // plano se busca la versión fresca para la próxima apertura. Las
 // canciones no pasan por aquí, viven en IndexedDB en el teléfono.
 
-const CACHE = "herencia-musica-v31";
+const CACHE = "herencia-musica-v32";
 const CARCASA = [
   "./",
   "./index.html",

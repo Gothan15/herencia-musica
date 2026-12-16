@@ -491,3 +491,16 @@ body.sonando .h-eq i:nth-child(2) { height: 78%; animation-delay: .15s; }
 body.sonando .h-eq i:nth-child(3) { height: 34%; animation-delay: .3s; opacity: .35; }
 body.sonando .h-eq i:nth-child(4) { height: 70%; animation-delay: .45s; }
 body.sonando .h-eq i:nth-child(5) { height: 52%; animation-delay: .6s; }
+
+/* Iconos trazo tinta del reproductor */
+svg.trazo {
+  fill: none; stroke: currentColor; stroke-width: 2.8;
+  stroke-linecap: round; stroke-linejoin: round;
+  width: 28px; height: 28px;
+}
+svg.trazo path { stroke-dasharray: 60; transition: stroke-dashoffset 700ms ease; }
+button:active svg.trazo path { stroke-dashoffset: 60; }
+body.sonando .activo svg.giro { animation: girar-trazo 5s linear infinite; }
+body.sonando .activo svg.cruce { animation: cruzar-trazo 2.4s ease-in-out infinite; }
+@keyframes girar-trazo { to { transform: rotate(360deg); } }
+@keyframes cruzar-trazo { 50% { transform: scaleY(-1); } }
