@@ -34,6 +34,8 @@ const estado = {
   indice: -1,           // posición dentro de la cola
   actualId: null,
   aleatorio: false,
+  escuchadas: new Set(), // ids ya sonados en esta corrida aleatoria
+  preparado: null,      // {indice, url} de la siguiente, precargada
   repetir: "no",        // no | todo | una
   urlActual: null,      // objectURL del audio en curso
   urlsCaratulas: new Map(),
@@ -686,7 +688,41 @@ function abrirHojaLista(lista) {
 // ─── Reproducción ───
 async function reproducirCola(ids, indice) {
   estado.cola = ids.slice();
+  estado.escuchadas = new Set();
+  estado.preparado = null;
   await reproducirEn(indice);
+}
+// Aleatorio sin repetir: se elige entre las que aún no sonaron en esta
+// corrida; cuando ya sonaron todas, la bolsa se reinicia sin repetir
+// la que está sonando.
+function destinoAleatorio() {
+  let candidatas = estado.cola
+    .map((id, i) => i)
+    .filter((i) => i !== estado.indice && !estado.escuchadas.has(estado.cola[i]));
+  if (!candidatas.length) {
+    estado.escuchadas = new Set([estado.actualId]);
+    candidatas = estado.cola.map((id, i) => i).filter((i) => i !== estado.indice);
+  }
+  return candidatas[Math.floor(Math.random() * candidatas.length)];
+}
+// La siguiente se decide y se precarga mientras suena la actual: con la
+// pantalla apagada iOS da poco margen al terminar una canción, y así el
+// cambio es inmediato sin esperar a IndexedDB ni a crear la URL.
+const precarga = new Audio();
+precarga.preload = "auto";
+function prepararSiguiente() {
+  estado.preparado = null;
+  if (estado.cola.length < 2 || estado.repetir === "una") return;
+  const indice = estado.aleatorio
+    ? destinoAleatorio()
+    : (estado.indice + 1) % estado.cola.length;
+  const id = estado.cola[indice];
+  const archivo = estado.archivos.get(id);
+  if (!archivo) return;
+  const url = urlAudio(id, archivo);
+  estado.preparado = { indice, url };
+  precarga.src = url;
+  precarga.load();
 }
 function urlAudio(id, archivo) {
   const tipo = estado.tipos.get(id) || archivo.type || "audio/mpeg";
@@ -711,7 +747,10 @@ function sonar(id, archivo) {
     return;
   }
   if (estado.urlActual) URL.revokeObjectURL(estado.urlActual);
-  estado.urlActual = urlAudio(id, archivo);
+  estado.urlActual = estado.preparado && estado.cola[estado.preparado.indice] === id
+    ? estado.preparado.url
+    : urlAudio(id, archivo);
+  estado.preparado = null;
   audio.src = estado.urlActual;
   // Sesión de audio de reproducción: suena aunque el interruptor de
   // silencio esté puesto y iOS la trata como música de verdad.
@@ -724,14 +763,16 @@ function sonar(id, archivo) {
     toast("No arrancó (" + error.name + "): toca el botón de reproducir de abajo.")
   );
   pintarReproductor(cancionActual());
-  pintar();
+  if (!document.hidden) pintar();
   guardarSesion();
+  prepararSiguiente();
 }
 async function reproducirEn(indice) {
   if (indice < 0 || indice >= estado.cola.length) return;
   const id = estado.cola[indice];
   estado.indice = indice;
   estado.actualId = id;
+  estado.escuchadas.add(id);
   const enMemoria = estado.archivos.get(id);
   if (enMemoria) {
     sonar(id, enMemoria);
@@ -767,8 +808,7 @@ function siguiente(manual) {
   }
   let destino;
   if (estado.aleatorio && estado.cola.length > 1) {
-    do { destino = Math.floor(Math.random() * estado.cola.length); }
-    while (destino === estado.indice);
+    destino = estado.preparado ? estado.preparado.indice : destinoAleatorio();
   } else {
     destino = estado.indice + 1;
     if (destino >= estado.cola.length) {
@@ -999,11 +1039,13 @@ $("barra-info").onclick = () => { $("reproductor").hidden = false; };
 $("btn-cerrar-reproductor").onclick = () => { $("reproductor").hidden = true; };
 $("btn-aleatorio").onclick = () => {
   estado.aleatorio = !estado.aleatorio;
+  prepararSiguiente();
   pintarModo();
   guardarSesion();
 };
 $("btn-repetir").onclick = () => {
   estado.repetir = estado.repetir === "no" ? "todo" : estado.repetir === "todo" ? "una" : "no";
+  prepararSiguiente();
   pintarModo();
   guardarSesion();
 };
