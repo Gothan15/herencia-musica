@@ -842,10 +842,23 @@ function pintarBotonesPlay() {
   }
 }
 function pintarModo() {
-  $("btn-aleatorio").classList.toggle("activo", estado.aleatorio);
-  $("btn-aleatorio").innerHTML = estado.aleatorio ? ICONOS.aleatorio : ICONOS.aleatorioNo;
-  $("btn-repetir").classList.toggle("activo", estado.repetir !== "no");
-  $("btn-repetir").innerHTML = estado.repetir === "una" ? ICONOS.repetirUna : ICONOS.repetir;
+  // Solo se redibuja el icono cuando su modo cambia de verdad: reescribir
+  // el SVG reiniciaría la animación (el cruce vivo volvería a empezar y
+  // repetir saltaría al ángulo inicial) al tocar el otro botón o al
+  // repintar el reproductor.
+  const btnAleatorio = $("btn-aleatorio");
+  btnAleatorio.classList.toggle("activo", estado.aleatorio);
+  const claveAleatorio = estado.aleatorio ? "si" : "no";
+  if (btnAleatorio.dataset.modo !== claveAleatorio) {
+    btnAleatorio.dataset.modo = claveAleatorio;
+    btnAleatorio.innerHTML = estado.aleatorio ? ICONOS.aleatorio : ICONOS.aleatorioNo;
+  }
+  const btnRepetir = $("btn-repetir");
+  btnRepetir.classList.toggle("activo", estado.repetir !== "no");
+  if (btnRepetir.dataset.modo !== estado.repetir) {
+    btnRepetir.dataset.modo = estado.repetir;
+    btnRepetir.innerHTML = estado.repetir === "una" ? ICONOS.repetirUna : ICONOS.repetir;
+  }
   const partes = [];
   if (estado.aleatorio) partes.push("Aleatorio");
   if (estado.repetir === "todo") partes.push("Repetir todo");
