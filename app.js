@@ -915,6 +915,10 @@ function guardarSesion() {
       posicion: audio.currentTime || 0,
       aleatorio: estado.aleatorio,
       repetir: estado.repetir,
+      // Las ya sonadas en la corrida aleatoria: si iOS mata la app con
+      // la pantalla apagada, al reabrir la bolsa sigue donde iba y no
+      // vuelve a soltar las mismas canciones.
+      escuchadas: [...estado.escuchadas],
     }));
   } catch { /* almacenamiento lleno: no es grave */ }
 }
@@ -922,12 +926,24 @@ async function restaurarSesion() {
   try {
     const sesion = JSON.parse(localStorage.getItem("herencia-sesion") || "null");
     if (!sesion || !sesion.cola || !sesion.cola.length) return;
+    const idGuardado = sesion.cola[sesion.indice || 0];
     estado.cola = sesion.cola.filter((id) => estado.canciones.some((c) => c.id === id));
     estado.aleatorio = !!sesion.aleatorio;
     estado.repetir = sesion.repetir || "no";
     if (!estado.cola.length) return;
-    estado.indice = Math.min(Math.max(sesion.indice || 0, 0), estado.cola.length - 1);
+    // Si alguna canción de la cola ya no existe, el índice guardado
+    // apuntaría a otra: se busca la que sonaba por su id.
+    const indiceGuardado = estado.cola.indexOf(idGuardado);
+    estado.indice = indiceGuardado >= 0
+      ? indiceGuardado
+      : Math.min(Math.max(sesion.indice || 0, 0), estado.cola.length - 1);
     estado.actualId = estado.cola[estado.indice];
+    // La bolsa aleatoria se retoma tal cual quedó, con la actual
+    // contada como sonada aunque la sesión sea de antes de guardarla.
+    estado.escuchadas = new Set(
+      (sesion.escuchadas || []).filter((id) => estado.cola.includes(id))
+    );
+    estado.escuchadas.add(estado.actualId);
     const archivo = estado.archivos.get(estado.actualId);
     if (!archivo) return;
     estado.urlActual = urlAudio(estado.actualId, archivo);
@@ -939,6 +955,10 @@ async function restaurarSesion() {
       }
     });
     pintarReproductor(cancionActual());
+    // La siguiente queda decidida y precargada desde ya, igual que
+    // cuando la canción arranca normal: si le das play y apagas la
+    // pantalla, el primer cambio también va sin esperar.
+    prepararSiguiente();
   } catch { /* sesión corrupta: se empieza de cero */ }
 }
 
